@@ -74,6 +74,14 @@ ns.CLUTTER_FADE = 0.8
 ns.REFLECTION_CVARS = { "reflectionMode", "RAIDreflectionMode" }
 ns.REFLECTION_FULL = 3
 
+-- Blizzard's experimental "ActionCam" camera CVars, set from the Camera options while cinematic
+-- mode is on and put back after. The game shows an "experimental feature" popup the first time
+-- one changes (EXPERIMENTAL_CVAR_WARNING): Accept keeps them, Disable resets every test_ CVar.
+ns.CAMERA_HEAD = "test_cameraHeadMovementStrength"   -- camera follows your head (0 = off)
+ns.CAMERA_SIDE = "test_cameraOverShoulder"           -- yards sideways (+ = camera to the right)
+ns.CAMERA_PITCH = "test_cameraDynamicPitch"          -- 1 = tilt the view, by the pad below
+ns.CAMERA_PAD = "test_cameraDynamicPitchBaseFovPad"
+
 -- Options page defaults. Safe on an 8 GB card: 256 clutter at 500 yd, terrain 1000 and full
 -- reflections together ran one out of video memory in a city (D3D12 framebuffer/texture asserts).
 ns.DEFAULTS = {
@@ -85,6 +93,9 @@ ns.DEFAULTS = {
     hidePlayerNames = true,
     fadeTime = 2,
     epicBattle = false, -- stay in cinematic mode through combat
+    cameraHead = 0,     -- ActionCam options (Camera): 0 = left as the game has it
+    cameraSide = 0,
+    cameraTilt = 0,
     changeSound = true, -- switch to the cinematic mix below (or EzSoundMixer's Music focus)
     useMixer = true,    -- EzSoundMixer's saved Music focus instead of the sliders, when it's loaded
     muteMusic = false,  -- music off in cinematic mode, whatever the mix says
@@ -102,6 +113,9 @@ ns.SLIDERS = {
     clutterDistance = { 100, 500, 25 },
     terrainDistance = { 200, 1000, 50 },
     fadeTime = { 0, 6, 0.5 },
+    cameraHead = { 0, 2, 0.1 },
+    cameraSide = { -3, 3, 0.25 },
+    cameraTilt = { 0, 1, 0.05 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
 

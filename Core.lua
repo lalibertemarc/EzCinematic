@@ -67,6 +67,35 @@ local function BoostGraphics()
     end
 end
 
+-- ActionCam values from the Camera options: CVar name -> value. Options left at 0 set nothing,
+-- so your own camera stays as it is.
+local function CameraTargets()
+    local targets = {}
+    local head, side, tilt = tonumber(db.cameraHead) or 0, tonumber(db.cameraSide) or 0, tonumber(db.cameraTilt) or 0
+    if head > 0 then targets[ns.CAMERA_HEAD] = head end
+    if side ~= 0 then targets[ns.CAMERA_SIDE] = side end
+    if tilt > 0 then
+        targets[ns.CAMERA_PITCH] = 1
+        targets[ns.CAMERA_PAD] = tilt
+    end
+    return targets
+end
+
+-- Sets the camera options' CVars, remembering yours. Says so once if this client has none.
+local cameraMissingSaid
+local function MoveCamera()
+    for name, value in pairs(CameraTargets()) do
+        local current = GetCVar(name)
+        if current ~= nil then
+            db.saved[name] = current
+            SetCVar(name, string.format("%.2f", value))
+        elseif not cameraMissingSaid then
+            cameraMissingSaid = true
+            Print("This game client has no " .. name .. " setting, so the camera options can't work here.")
+        end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Sound fade
 ---------------------------------------------------------------------------
@@ -280,6 +309,7 @@ local function Enter()
     HideNames(ns.HIDE_CVARS)
     if db.hidePlayerNames then HideNames(ns.PLAYER_NAME_CVARS) end
     BoostGraphics()
+    MoveCamera()
     FadeSound(SoundTargets())
     SetUIShown(false)
     SetEscOverride(true)
@@ -393,7 +423,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
         if final and not db.saved then SetFinal(final) end
         -- A /reload or disconnect during cinematic mode leaves names, graphics and sound changed; undo it.
         if db.saved then
-            Print("Restoring names, nameplates, graphics and sound from the last cinematic session.")
+            Print("Restoring names, nameplates, graphics, camera and sound from the last cinematic session.")
             Exit()
         end
     elseif event == "PLAYER_REGEN_DISABLED" then

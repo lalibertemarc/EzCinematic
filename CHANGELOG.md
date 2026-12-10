@@ -1,5 +1,13 @@
 # EzCinematic
 
+## v1.8.0
+
+- New **Camera** options: the camera no longer has to stay fixed at standing height.
+  - **Follow your character:** the camera follows your character's head, so it comes down with you when you sit, kneel or lie down.
+  - **Side offset:** moves the camera sideways so your character stands off the middle of the shot.
+  - **Frame height:** tilts the view so your character sits higher or lower in the frame.
+- All three are off by default and only apply while cinematic mode is on. Your own camera comes back when it turns off. They use the game's experimental camera settings, so the first time, the game may ask you to accept them when you leave cinematic mode: click **Accept**.
+
 ## v1.7.2
 
 - Friendly NPC names (the grey ones, like guards) and friendly players' nameplates now hide in cinematic mode too.

@@ -44,6 +44,7 @@ Tips:
 **Esc → Options → AddOns → EzCinematic** (or **`/cine config`**):
 
 - **Hide player names:** on by default; turn it off to keep other players' names, for group shots or role-play scenes
+- **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. They use the game's experimental camera settings: the first time, the game may ask you to accept them (click Accept)
 - **Epic battle:** off by default; turn it on to stay in cinematic mode when combat starts, for fight footage and battle screenshots (also `/cine epic on|off`)
 - **Change volumes:** on by default; turn it off to keep your own volumes in cinematic mode
 - **Master, Music, Effects, Ambience and Dialog volume:** the cinematic mix (music 100%, effects 30%, ambience 40%, dialog 60% by default); slide one to 0 to turn that sound off. With EzSoundMixer installed, **Use EzSoundMixer's Music focus** (on by default) uses your preset instead

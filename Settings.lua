@@ -33,6 +33,27 @@ function ns.BuildSettings(db)
     Check("hidePlayerNames", "Hide player names",
         "Hide other players' names while cinematic mode is on. Turn this off to keep them, for group shots or role-play scenes. Your own name stays as you have it set either way.")
 
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Camera"))
+    local ASK = " Uses the game's experimental camera settings: the first time, the game may ask you to accept them once you leave cinematic mode. Click Accept; Disable resets them."
+    local function Off(fmt)
+        return function(value)
+            if math.abs(value) < 0.001 then return "Off" end
+            return string.format(fmt, value)
+        end
+    end
+    Slider("cameraHead", "Follow your character",
+        "The camera follows your character's head instead of staying at standing height, so it comes down when you sit, kneel or lie down, and sways with your moves. Higher follows more closely. Off leaves your camera as it is." .. ASK,
+        Off("%.1f"))
+    Slider("cameraSide", "Side offset",
+        "Moves the camera sideways so your character stands off the middle of the shot: positive puts the camera to your right, negative to your left. Off keeps your character centered." .. ASK,
+        Off("%+.2f yd"))
+    Slider("cameraTilt", "Frame height",
+        "Tilts the view so your character sits off the middle of the frame, more as you zoom out. Off keeps the game's usual framing." .. ASK,
+        function(value)
+            if value < 0.001 then return "Off" end
+            return string.format("%d%%", math.floor(value * 100 + 0.5))
+        end)
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Combat"))
     Check("epicBattle", "Epic battle",
         "Stay in cinematic mode when combat starts, to film or screenshot your fights without the interface. Off by default: combat turns cinematic mode off so you never fight blind. While it's on, turning cinematic mode off during a fight brings names, nameplates and graphics back when combat ends; press Alt+Z to see your interface right away.")
