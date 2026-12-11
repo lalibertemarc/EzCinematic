@@ -3,7 +3,7 @@
 ## v1.8.0
 
 - New **Camera** options: the camera no longer has to stay fixed at standing height.
-  - **Follow your character:** the camera follows your character's head, so it comes down with you when you sit, kneel or lie down.
+  - **Follow your character:** the camera follows your character's head, so it comes down with you when you sit, kneel or lie down, even zoomed out.
   - **Side offset:** moves the camera sideways so your character stands off the middle of the shot.
   - **Frame height:** tilts the view so your character sits higher or lower in the frame.
   - **Try the camera now** (or `/cine camera`): see the camera options right away, without cinematic mode, while you move the sliders. Untick it to get your own camera back.

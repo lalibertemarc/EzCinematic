@@ -79,7 +79,10 @@ end
 local function CameraTargets()
     local targets = {}
     local head, side, tilt = tonumber(db.cameraHead) or 0, tonumber(db.cameraSide) or 0, tonumber(db.cameraTilt) or 0
-    if head > 0 then targets[ns.CAMERA_HEAD] = string.format("%.2f", head) end
+    if head > 0 then
+        targets[ns.CAMERA_HEAD] = string.format("%.2f", head)
+        for name, value in pairs(ns.CAMERA_FOLLOW) do targets[name] = value end
+    end
     if side ~= 0 then targets[ns.CAMERA_SIDE] = string.format("%.2f", side) end
     if tilt > 0 then
         targets[ns.CAMERA_PITCH] = "1"

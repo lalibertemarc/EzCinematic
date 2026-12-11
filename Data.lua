@@ -82,6 +82,14 @@ ns.CAMERA_HEAD = "test_cameraHeadMovementStrength"   -- camera follows your head
 ns.CAMERA_SIDE = "test_cameraOverShoulder"           -- yards sideways (+ = camera to the right)
 ns.CAMERA_PITCH = "test_cameraDynamicPitch"          -- 1 = tilt the view, by the pad below
 ns.CAMERA_PAD = "test_cameraDynamicPitchBaseFovPad"
+-- Set with "Follow your character": the game's defaults follow only 30% of your head while you
+-- stand (StandingStrength 0.3) and only with the camera within about 5 yards (RangeScale 5; the
+-- range DynamicCam offers goes to 50), so zoomed out for a shot it barely moved. Moving strength
+-- stays the game's (0.5): more makes the camera sway as you walk.
+ns.CAMERA_FOLLOW = {
+    test_cameraHeadMovementStandingStrength = "1",
+    test_cameraHeadMovementRangeScale = "50",
+}
 -- Blizzard's Motion Sickness setting (Options > Accessibility) writes these two. Keep Character
 -- Centered is on by default and cancels the shoulder offset and head tracking, so while any camera
 -- option is used both are switched off, and yours come back with the rest.
@@ -92,6 +100,7 @@ ns.CAMERA_FREE = {
 -- Every CVar the camera options may touch: remembered before the first change.
 ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD }
 for name in pairs(ns.CAMERA_FREE) do table.insert(ns.CAMERA_CVARS, name) end
+for name in pairs(ns.CAMERA_FOLLOW) do table.insert(ns.CAMERA_CVARS, name) end
 
 -- Options page defaults. Safe on an 8 GB card: 256 clutter at 500 yd, terrain 1000 and full
 -- reflections together ran one out of video memory in a city (D3D12 framebuffer/texture asserts).
@@ -124,7 +133,7 @@ ns.SLIDERS = {
     clutterDistance = { 100, 500, 25 },
     terrainDistance = { 200, 1000, 50 },
     fadeTime = { 0, 6, 0.5 },
-    cameraHead = { 0, 2, 0.1 },
+    cameraHead = { 0, 3, 0.1 },
     cameraSide = { -3, 3, 0.25 },
     cameraTilt = { 0, 1, 0.05 },
 }
