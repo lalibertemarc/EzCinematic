@@ -375,6 +375,7 @@ local function Restore()
         if IS_SOUND[name] then sound[name] = value else SetCVar(name, value) end
     end
     db.saved = nil
+    ns.HidePlace()
     if not db.cameraPreview then RestoreCamera() end
     FadeSound(sound)
     SetUIShown(true)
@@ -449,13 +450,19 @@ SlashCmdList.EZCINEMATIC = function(msg)
         if ns.cameraPreviewSetting then ns.cameraPreviewSetting:NotifyUpdate() end
         Print(on and "Camera preview on: move the Camera sliders (/cine config) to see them. /cine camera again puts your camera back."
             or "Camera preview off.")
+    elseif cmd:match("^zone") then
+        if not Switch(cmd, "zone", "zoneText") then return end
+        if not db.zoneText then ns.HidePlace() end
+        if ns.zoneTextSetting then ns.zoneTextSetting:NotifyUpdate() end
+        Print(db.zoneText and "Place names on: the zone you walk or fly into shows at the top of the screen in cinematic mode."
+            or "Place names off.")
     elseif cmd:match("^mute") then
         if not Switch(cmd, "mute", "muteMusic") then return end
         Print(db.muteMusic and "Music muted in cinematic mode." or "Music plays in cinematic mode.")
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine camera [on|off] - try the camera options, /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine config - options")
     end
 end
 
@@ -471,6 +478,7 @@ events:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
         EzCinematicDB = EzCinematicDB or {}
         db = EzCinematicDB
+        ns.db = db
         for key, value in pairs(ns.DEFAULTS) do
             if db[key] == nil then db[key] = value end
         end

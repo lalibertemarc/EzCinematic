@@ -111,6 +111,7 @@ ns.DEFAULTS = {
     terrainDistance = 800,
     reflections = false,
     hidePlayerNames = true,
+    zoneText = true,    -- the place you walk or fly into fades in at the top of the screen
     fadeTime = 2,
     epicBattle = false, -- stay in cinematic mode through combat
     cameraHead = 0,     -- ActionCam options (Camera): 0 = left as the game has it
@@ -146,6 +147,21 @@ ns.SOUND_PRESET = "Music focus"
 -- kept in its code (ns.DEFAULT_PRESETS). A copy of that Music focus, in its preset format: volumes
 -- in percent in SOUND_CHANNELS order, `on` = bitmask of enabled channels (31 = all on).
 ns.MIXER_DEFAULT = { 100, 100, 30, 40, 60, on = 31 }
+
+-- Place names (ZoneText.lua): Blizzard's zone text font, softer colors, faded in and out.
+-- Sizes and `top` are in screen units (768 = screen height); times in seconds.
+ns.PLACE = {
+    font = "Fonts\\MORPHEUS.TTF",
+    titleSize = 26,
+    subSize = 15,
+    titleColor = { 1, 0.9, 0.7 },
+    subColor = { 0.85, 0.82, 0.75 },
+    top = 90,
+    alpha = 0.85, -- most it shows: never quite solid
+    fadeIn = 1,
+    hold = 3,
+    fadeOut = 2,
+}
 
 ns.BINDINGS = {
     { action = "EZCINEMATIC_TOGGLE", label = "Toggle cinematic mode" },

@@ -12,7 +12,8 @@ function ns.BuildSettings(db)
     end
 
     local function Check(key, name, tooltip)
-        return Settings.CreateCheckbox(category, Register(key, Settings.VarType.Boolean, name), tooltip)
+        local setting = Register(key, Settings.VarType.Boolean, name)
+        return Settings.CreateCheckbox(category, setting, tooltip), setting
     end
 
     -- fmt formats the value shown beside the slider, e.g. "%d yd", or is a function of the value.
@@ -35,6 +36,13 @@ function ns.BuildSettings(db)
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Names"))
     Check("hidePlayerNames", "Hide player names",
         "Hide other players' names while cinematic mode is on. Turn this off to keep them, for group shots or role-play scenes. Your own name stays as you have it set either way.")
+
+    local _, zone = Check("zoneText", "Show place names",
+        "While cinematic mode is on, the zone or area you walk or fly into fades in softly at the top of the screen for a few seconds, then fades away so your shot is clean again. Also /cine zone.")
+    ns.zoneTextSetting = zone
+    ns.zoneTextSetting:SetValueChangedCallback(function(_, value)
+        if not value then ns.HidePlace() end
+    end)
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Camera"))
     local ASK = " Uses the game's experimental camera settings: the first time, the game asks you to accept them. Click Accept; Disable resets them."

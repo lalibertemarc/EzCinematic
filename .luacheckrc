@@ -13,7 +13,7 @@ globals = {
 
 read_globals = {
     -- Frames & UI
-    "CreateFrame", "UIParent", "DEFAULT_CHAT_FRAME",
+    "CreateFrame", "UIParent", "WorldFrame", "DEFAULT_CHAT_FRAME",
     -- Namespaced APIs
     "C_CVar", "C_AddOns",
     -- Other addons' saved variables (read-only)
@@ -22,5 +22,6 @@ read_globals = {
     "Settings", "CreateSettingsListSectionHeaderInitializer", "MinimalSliderWithSteppersMixin",
     -- Global APIs
     "strtrim", "InCombatLockdown", "SetUIVisibility", "UnitExists",
+    "GetRealZoneText", "GetZoneText", "GetSubZoneText",
     "GetBindingKey", "SetOverrideBindingClick", "ClearOverrideBindings",
 }

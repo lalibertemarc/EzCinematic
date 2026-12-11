@@ -13,6 +13,7 @@ When you turn cinematic mode on, EzCinematic:
 - **Hides floating names** of NPCs, hostile mobs, pets and other players (other players' names can be kept, see Options). **Your own name stays** as you have it set
 - **Clears your target**, since the game always shows the name of whatever you have targeted
 - **Pushes the scenery past the graphics menu's limits**: thicker grass and ground clutter drawn much farther out, detailed terrain farther away, full weather, sharpest texture filtering, top screenshot quality, and a farther camera zoom. Settings you already have higher are left alone
+- **Shows where you are, softly:** the zone or area you walk or fly into fades in at the top of the screen for a few seconds, then fades away (can be turned off)
 - **Brings the music forward** with the *Music focus* sound mix (music at full, effects and ambience softer), fading the volumes in smoothly rather than switching them at once
 
 When you turn it off, it puts back **your exact settings**: nameplates, names, graphics and every volume slider, not just defaults.
@@ -44,6 +45,7 @@ Tips:
 **Esc → Options → AddOns → EzCinematic** (or **`/cine config`**):
 
 - **Hide player names:** on by default; turn it off to keep other players' names, for group shots or role-play scenes
+- **Show place names:** on by default; turn it off for no place names at all (also `/cine zone on|off`). They fade out after about 6 seconds, so wait a moment before a screenshot if you just arrived
 - **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. Tick **Try the camera now** (or `/cine camera`) to see them while you move the sliders. While one is used, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings: the first time, the game asks you to accept them (click Accept)
 - **Epic battle:** off by default; turn it on to stay in cinematic mode when combat starts, for fight footage and battle screenshots (also `/cine epic on|off`)
 - **Change volumes:** on by default; turn it off to keep your own volumes in cinematic mode

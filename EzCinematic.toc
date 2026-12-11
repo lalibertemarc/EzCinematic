@@ -11,4 +11,5 @@
 
 Data.lua
 Core.lua
+ZoneText.lua
 Settings.lua

@@ -2,6 +2,7 @@
 
 ## v1.8.0
 
+- New **Show place names** option (on by default, thanks for the idea!): in cinematic mode, the zone or area you walk or fly into now fades in softly at the top of the screen, then fades away after a few seconds so your shot is clean again. Turn it off on the options page or with `/cine zone off`.
 - New **Camera** options: the camera no longer has to stay fixed at standing height.
   - **Follow your character:** the camera follows your character's head, so it comes down with you when you sit, kneel or lie down, even zoomed out.
   - **Side offset:** moves the camera sideways so your character stands off the middle of the shot.
