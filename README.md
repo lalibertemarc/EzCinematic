@@ -34,7 +34,7 @@ Prefer a direct key binding? Go to **Options → Key Bindings → EzCinematic �
 
 Tips:
 
-- **Screenshots:** turn on cinematic mode, frame your shot, press your screenshot key (Print Screen by default), then turn it off
+- **Screenshots:** turn on cinematic mode, frame your shot, press your screenshot key (Print Screen by default), then turn it off. The **Camera controls** key fine-tunes the camera options for each shot while you're in cinematic mode
 - **Role-play walks:** turn it on and just walk. You can still move, jump, use emotes from keybinds and mount up
 - Press **Alt+Z** if you need the interface back for a moment. Your next press of the key still restores everything else
 - **Esc** clears your target without bringing the interface back. With nothing targeted, Esc turns cinematic mode off
@@ -46,7 +46,7 @@ Tips:
 
 - **Hide player names:** on by default; turn it off to keep other players' names, for group shots or role-play scenes
 - **Show place names:** on by default; turn it off for no place names at all (also `/cine zone on|off`). They fade out after about 6 seconds, so wait a moment before a screenshot if you just arrived
-- **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. Tick **Try the camera now** (or `/cine camera`) to see them while you move the sliders. While one is used, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings: the first time, the game asks you to accept them (click Accept)
+- **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. Tick **Try the camera now** (or `/cine camera`) to see them while you move the sliders. To tune them for each shot without leaving cinematic mode, bind a key to **Camera controls** (Key Bindings > EzCinematic) or type `/cine adjust`: Up/Down pick an option, Left/Right change it (hold to keep going), Backspace turns it off, Esc or the X closes the panel. With your interface shown, the same key opens it with the camera preview on. It fades out a few seconds after your last change and never shows in your screenshots. While one is used, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings: the first time, the game asks you to accept them (click Accept)
 - **Epic battle:** off by default; turn it on to stay in cinematic mode when combat starts, for fight footage and battle screenshots (also `/cine epic on|off`)
 - **Change volumes:** on by default; turn it off to keep your own volumes in cinematic mode
 - **Master, Music, Effects, Ambience and Dialog volume:** the cinematic mix (music 100%, effects 30%, ambience 40%, dialog 60% by default); slide one to 0 to turn that sound off. With EzSoundMixer installed, **Use EzSoundMixer's Music focus** (on by default) uses your preset instead

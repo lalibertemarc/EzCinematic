@@ -53,25 +53,16 @@ function ns.BuildSettings(db)
         function(value) ns.SetCameraPreview(value) end)
     Settings.CreateCheckbox(category, ns.cameraPreviewSetting,
         "Use the camera options below right away, without cinematic mode, so you can see each slider as you move it. Untick it (or /cine camera) to get your own camera back; a /reload does too." .. ASK)
-    local function Off(fmt)
-        return function(value)
-            if math.abs(value) < 0.001 then return "Off" end
-            return string.format(fmt, value)
-        end
-    end
     local function Changed() ns.CameraChanged() end
-    Slider("cameraHead", "Follow your character",
-        "The camera follows your character's head instead of staying at standing height, so it comes down when you sit, kneel or lie down, and sways with your moves. Higher follows more closely. Off leaves your camera as it is. While any camera option is on, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them." .. ASK,
-        Off("%.1f"), Changed)
-    Slider("cameraSide", "Side offset",
-        "Moves the camera sideways so your character stands off the middle of the shot: positive puts the camera to your right, negative to your left. Off keeps your character centered." .. ASK,
-        Off("%+.2f yd"), Changed)
-    Slider("cameraTilt", "Frame height",
-        "Tilts the view so your character sits off the middle of the frame, more as you zoom out. Off keeps the game's usual framing." .. ASK,
-        function(value)
-            if value < 0.001 then return "Off" end
-            return string.format("%d%%", math.floor(value * 100 + 0.5))
-        end, Changed)
+    local LIVE = " In cinematic mode, the Camera controls key (Key Bindings > EzCinematic, or /cine adjust) changes it without leaving."
+    local CAMERA_TIPS = {
+        cameraHead = "The camera follows your character's head instead of staying at standing height, so it comes down when you sit, kneel or lie down, and sways with your moves. Higher follows more closely. Off leaves your camera as it is. While any camera option is on, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them.",
+        cameraSide = "Moves the camera sideways so your character stands off the middle of the shot: positive puts the camera to your right, negative to your left. Off keeps your character centered.",
+        cameraTilt = "Tilts the view so your character sits off the middle of the frame, more as you zoom out. Off keeps the game's usual framing.",
+    }
+    for _, option in ipairs(ns.CAMERA_OPTIONS) do
+        Slider(option.key, option.label, CAMERA_TIPS[option.key] .. LIVE .. ASK, option.text, Changed)
+    end
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Combat"))
     Check("epicBattle", "Epic battle",

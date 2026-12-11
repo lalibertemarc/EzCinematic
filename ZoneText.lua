@@ -1,10 +1,11 @@
 -- EzCinematic: place names while cinematic mode is on. Blizzard's own zone text lives under
 -- UIParent, which cinematic mode hides, so this shows a quieter one of its own: the zone (and
 -- subzone) you walk or fly into fades in at the top of the screen, then fades away, leaving the
--- shot clean again. The frame has no parent, so it shows while the interface is hidden.
+-- shot clean again. The frame sits on WorldFrame, so it shows while the interface is hidden.
 local _, ns = ...
 
 local frame = CreateFrame("Frame", "EzCinematicZoneText")
+ns.OnWorld(frame)
 frame:SetFrameStrata("HIGH")
 frame:SetSize(800, 80)
 frame:SetPoint("TOP", WorldFrame, "TOP", 0, -ns.PLACE.top)

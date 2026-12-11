@@ -2,4 +2,7 @@
 	<Binding name="EZCINEMATIC_TOGGLE" category="EzCinematic">
 		EzCinematic_Toggle()
 	</Binding>
+	<Binding name="EZCINEMATIC_CAMERA" category="EzCinematic">
+		EzCinematic_CameraControls()
+	</Binding>
 </Bindings>

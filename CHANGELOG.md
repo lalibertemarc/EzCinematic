@@ -8,6 +8,7 @@
   - **Side offset:** moves the camera sideways so your character stands off the middle of the shot.
   - **Frame height:** tilts the view so your character sits higher or lower in the frame.
   - **Try the camera now** (or `/cine camera`): see the camera options right away, without cinematic mode, while you move the sliders. Untick it to get your own camera back.
+  - **Camera controls**, right in cinematic mode: bind a key to **Camera controls** (Key Bindings > EzCinematic) or type `/cine adjust`, and a small panel lets you tune all three for each shot without leaving. **Up/Down** pick an option, **Left/Right** change it (hold to keep going), **Backspace** turns it off, **Esc**, the **X** or the key again closes it. You can also click the arrows or use the mouse wheel over an option. With your interface shown, the same key opens it with the camera preview on, to set up a shot before you go cinematic. The panel fades out a few seconds after your last change and hides itself when you take a screenshot; the keys keep working, and the next one brings it back. Your changes are kept as your camera options.
 - All three are off by default and apply while cinematic mode is on (or while you try them). Your own camera comes back afterwards. While one is used, the game's **Keep Character Centered** (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings, so the first time, the game asks you to accept them: click **Accept**.
 
 ## v1.7.2

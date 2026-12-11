@@ -10,6 +10,19 @@ local events = CreateFrame("Frame")
 local function Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99EzCinematic|r: " .. msg)
 end
+ns.Print = Print
+
+-- While SetUIVisibility hides the interface, only WorldFrame and its children draw (nameplates;
+-- Blizzard's ActionStatus moves itself there for the same reason): a parentless frame stays
+-- unseen. Frames meant for cinematic mode go there, scaled like the interface on each show.
+function ns.OnWorld(frame)
+    frame:SetParent(WorldFrame)
+    local function Fit()
+        frame:SetScale(UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale())
+    end
+    Fit()
+    frame:HookScript("OnShow", Fit)
+end
 
 -- Same call the game's Alt+Z binding makes; plain Show/Hide as a fallback.
 local function SetUIShown(shown)
@@ -86,7 +99,9 @@ local function CameraTargets()
     if side ~= 0 then targets[ns.CAMERA_SIDE] = string.format("%.2f", side) end
     if tilt > 0 then
         targets[ns.CAMERA_PITCH] = "1"
-        targets[ns.CAMERA_PAD] = string.format("%.2f", tilt)
+        local pad = string.format("%.2f", math.min(tilt, ns.CAMERA_PAD_MAX))
+        targets[ns.CAMERA_PAD] = pad
+        targets[ns.CAMERA_PAD_FLYING] = pad
     end
     if next(targets) then
         for name, value in pairs(ns.CAMERA_FREE) do targets[name] = value end
@@ -279,12 +294,17 @@ end
 -- The game's Esc shows a hidden UI before it gets to clearing the target, and ClearTarget is
 -- protected, so a plain Lua handler can't step in. While cinematic mode is on, the game-menu
 -- keys click this secure button instead: Esc drops the target first, then exits cinematic mode.
+-- With the camera controls open, Esc closes them instead (and still drops a target).
 local escButton = CreateFrame("Button", "EzCinematicEscButton", nil, "SecureActionButtonTemplate")
 escButton:RegisterForClicks(GetCVarBool("ActionButtonUseKeyDown") and "AnyDown" or "AnyUp")
 escButton:SetAttribute("type", "macro")
 escButton:SetAttribute("macrotext", "/cleartarget")
 escButton:SetScript("PreClick", function()
-    if not UnitExists("target") then EzCinematic_Toggle() end
+    if ns.ControlsOpen() then
+        ns.CloseControls()
+    elseif not UnitExists("target") then
+        EzCinematic_Toggle()
+    end
 end)
 
 -- Out of combat only, like everything else Enter/Restore do.
@@ -376,6 +396,7 @@ local function Restore()
     end
     db.saved = nil
     ns.HidePlace()
+    ns.CloseControls()
     if not db.cameraPreview then RestoreCamera() end
     FadeSound(sound)
     SetUIShown(true)
@@ -450,6 +471,8 @@ SlashCmdList.EZCINEMATIC = function(msg)
         if ns.cameraPreviewSetting then ns.cameraPreviewSetting:NotifyUpdate() end
         Print(on and "Camera preview on: move the Camera sliders (/cine config) to see them. /cine camera again puts your camera back."
             or "Camera preview off.")
+    elseif cmd == "adjust" or cmd == "controls" then
+        EzCinematic_CameraControls()
     elseif cmd:match("^zone") then
         if not Switch(cmd, "zone", "zoneText") then return end
         if not db.zoneText then ns.HidePlace() end
@@ -462,7 +485,7 @@ SlashCmdList.EZCINEMATIC = function(msg)
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine config - options")
     end
 end
 
@@ -504,6 +527,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- Fires just before combat lockdown, so the UI, nameplates and Esc can still all come back
         -- now; waiting for the fight to end would leave you fighting blind. Epic battle keeps it
         -- on for filming fights: leaving then waits for combat to end.
+        -- The camera controls' keys are override bindings, also locked in combat.
+        ns.CloseControls()
         if db and db.saved and not pendingExit and not db.epicBattle then
             Print("Combat started, leaving cinematic mode.")
             Exit()

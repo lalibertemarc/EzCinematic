@@ -5,6 +5,7 @@ self = false
 globals = {
     "EzCinematicDB",
     "EzCinematic_Toggle",
+    "EzCinematic_CameraControls",
     "BINDING_HEADER_EZCINEMATIC",
     "SLASH_EZCINEMATIC1",
     "SLASH_EZCINEMATIC2",
@@ -21,7 +22,7 @@ read_globals = {
     -- Settings panel
     "Settings", "CreateSettingsListSectionHeaderInitializer", "MinimalSliderWithSteppersMixin",
     -- Global APIs
-    "strtrim", "InCombatLockdown", "SetUIVisibility", "UnitExists",
+    "strtrim", "GetTime", "InCombatLockdown", "SetUIVisibility", "UnitExists",
     "GetRealZoneText", "GetZoneText", "GetSubZoneText",
     "GetBindingKey", "SetOverrideBindingClick", "ClearOverrideBindings",
 }

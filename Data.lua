@@ -82,6 +82,10 @@ ns.CAMERA_HEAD = "test_cameraHeadMovementStrength"   -- camera follows your head
 ns.CAMERA_SIDE = "test_cameraOverShoulder"           -- yards sideways (+ = camera to the right)
 ns.CAMERA_PITCH = "test_cameraDynamicPitch"          -- 1 = tilt the view, by the pad below
 ns.CAMERA_PAD = "test_cameraDynamicPitchBaseFovPad"
+ns.CAMERA_PAD_FLYING = "test_cameraDynamicPitchBaseFovPadFlying" -- same, on a flying mount
+-- 1.00 gave no tilt at all in-game (Marc 2026-12-11; DynamicCam's slider stops at 0.99 too), so
+-- "Frame height" 100% sends this.
+ns.CAMERA_PAD_MAX = 0.99
 -- Set with "Follow your character": the game's defaults follow only 30% of your head while you
 -- stand (StandingStrength 0.3) and only with the camera within about 5 yards (RangeScale 5; the
 -- range DynamicCam offers goes to 50), so zoomed out for a shot it barely moved. Moving strength
@@ -98,7 +102,7 @@ ns.CAMERA_FREE = {
     CameraReduceUnexpectedMovement = "0",
 }
 -- Every CVar the camera options may touch: remembered before the first change.
-ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD }
+ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD, ns.CAMERA_PAD_FLYING }
 for name in pairs(ns.CAMERA_FREE) do table.insert(ns.CAMERA_CVARS, name) end
 for name in pairs(ns.CAMERA_FOLLOW) do table.insert(ns.CAMERA_CVARS, name) end
 
@@ -163,6 +167,39 @@ ns.PLACE = {
     fadeOut = 2,
 }
 
+-- The Camera options, in the order the options page and the camera controls show them. `text`
+-- formats a value for display.
+local function OffOr(fmt)
+    return function(value)
+        if math.abs(value) < 0.001 then return "Off" end
+        return string.format(fmt, value)
+    end
+end
+ns.CAMERA_OPTIONS = {
+    { key = "cameraHead", label = "Follow your character", text = OffOr("%.1f") },
+    { key = "cameraSide", label = "Side offset", text = OffOr("%+.2f yd") },
+    { key = "cameraTilt", label = "Frame height", text = function(value)
+        if value < 0.001 then return "Off" end
+        return string.format("%d%%", math.floor(value * 100 + 0.5))
+    end },
+}
+ns.CAMERA_TEXT = {}
+for _, option in ipairs(ns.CAMERA_OPTIONS) do ns.CAMERA_TEXT[option.key] = option.text end
+
+-- Camera controls (Controls.lua): a small panel over the world while cinematic mode is on.
+-- `keys` = key -> name the key's press gives the panel (override bindings while it's open).
+-- Times in seconds; `bottom` and `width` in screen units (768 = screen height).
+ns.CONTROLS = {
+    keys = { UP = "Up", DOWN = "Down", LEFT = "Left", RIGHT = "Right", BACKSPACE = "Off" },
+    show = 3,           -- stays fully shown this long after the last key or click
+    fade = 1,           -- then fades out (the keys still work; one brings it back)
+    repeatDelay = 0.35, -- holding Left/Right: repeats after this long
+    repeatGap = 0.07,   -- every this often
+    bottom = 110,
+    width = 320,
+}
+
 ns.BINDINGS = {
     { action = "EZCINEMATIC_TOGGLE", label = "Toggle cinematic mode" },
+    { action = "EZCINEMATIC_CAMERA", label = "Camera controls (in cinematic mode)" },
 }
