@@ -67,32 +67,77 @@ local function BoostGraphics()
     end
 end
 
--- ActionCam values from the Camera options: CVar name -> value. Options left at 0 set nothing,
--- so your own camera stays as it is.
+---------------------------------------------------------------------------
+-- Camera
+---------------------------------------------------------------------------
+-- The Camera options set Blizzard's ActionCam CVars while cinematic mode is on, or while the
+-- preview (/cine camera, the options page's "Try it now") is on, so they can be tuned live. Your
+-- own values wait in db.camSaved from the first change until both are off.
+
+-- CVar name -> value from the Camera options. Options left at 0 set nothing, and with none used
+-- the motion sickness CVars stay yours too.
 local function CameraTargets()
     local targets = {}
     local head, side, tilt = tonumber(db.cameraHead) or 0, tonumber(db.cameraSide) or 0, tonumber(db.cameraTilt) or 0
-    if head > 0 then targets[ns.CAMERA_HEAD] = head end
-    if side ~= 0 then targets[ns.CAMERA_SIDE] = side end
+    if head > 0 then targets[ns.CAMERA_HEAD] = string.format("%.2f", head) end
+    if side ~= 0 then targets[ns.CAMERA_SIDE] = string.format("%.2f", side) end
     if tilt > 0 then
-        targets[ns.CAMERA_PITCH] = 1
-        targets[ns.CAMERA_PAD] = tilt
+        targets[ns.CAMERA_PITCH] = "1"
+        targets[ns.CAMERA_PAD] = string.format("%.2f", tilt)
+    end
+    if next(targets) then
+        for name, value in pairs(ns.CAMERA_FREE) do targets[name] = value end
     end
     return targets
 end
 
--- Sets the camera options' CVars, remembering yours. Says so once if this client has none.
+local function CameraActive() return db.saved ~= nil or db.cameraPreview end
+
+-- Sets the camera CVars to what the options say now, remembering yours the first time; an option
+-- turned back to 0 gives that CVar back. Says once if this client lacks one.
 local cameraMissingSaid
-local function MoveCamera()
-    for name, value in pairs(CameraTargets()) do
-        local current = GetCVar(name)
-        if current ~= nil then
-            db.saved[name] = current
-            SetCVar(name, string.format("%.2f", value))
-        elseif not cameraMissingSaid then
-            cameraMissingSaid = true
-            Print("This game client has no " .. name .. " setting, so the camera options can't work here.")
+local function ApplyCamera()
+    local targets = CameraTargets()
+    if not db.camSaved then
+        if not next(targets) then return end
+        db.camSaved = {}
+        for _, name in ipairs(ns.CAMERA_CVARS) do
+            local value = GetCVar(name)
+            if value ~= nil then db.camSaved[name] = value end
         end
+    end
+    for _, name in ipairs(ns.CAMERA_CVARS) do
+        local value = targets[name] or db.camSaved[name]
+        if value ~= nil and GetCVar(name) ~= nil then
+            if GetCVar(name) ~= value then SetCVar(name, value) end
+        elseif targets[name] and not cameraMissingSaid then
+            cameraMissingSaid = true
+            Print("This game client has no " .. name .. " setting, so that camera option can't work here.")
+        end
+    end
+end
+
+local function RestoreCamera()
+    if not db.camSaved then return end
+    for name, value in pairs(db.camSaved) do SetCVar(name, value) end
+    db.camSaved = nil
+end
+
+-- Called by the options page when a Camera slider moves: shows it at once while active.
+function ns.CameraChanged()
+    if db and CameraActive() then ApplyCamera() end
+end
+
+-- The preview: the camera options on their own, interface shown, for tuning them.
+function ns.SetCameraPreview(on)
+    db.cameraPreview = on and true or nil
+    if on then
+        ApplyCamera()
+        if not db.camSaved then
+            Print("The Camera options are all off: move a slider on the options page to see it.")
+        end
+    elseif not db.saved then
+        RestoreCamera()
     end
 end
 
@@ -309,7 +354,7 @@ local function Enter()
     HideNames(ns.HIDE_CVARS)
     if db.hidePlayerNames then HideNames(ns.PLAYER_NAME_CVARS) end
     BoostGraphics()
-    MoveCamera()
+    ApplyCamera()
     FadeSound(SoundTargets())
     SetUIShown(false)
     SetEscOverride(true)
@@ -327,6 +372,7 @@ local function Restore()
         if IS_SOUND[name] then sound[name] = value else SetCVar(name, value) end
     end
     db.saved = nil
+    if not db.cameraPreview then RestoreCamera() end
     FadeSound(sound)
     SetUIShown(true)
     SetEscOverride(false)
@@ -386,13 +432,27 @@ SlashCmdList.EZCINEMATIC = function(msg)
         if not Switch(cmd, "epic", "epicBattle") then return end
         Print(db.epicBattle and "Epic battle on: cinematic mode stays on when combat starts."
             or "Epic battle off: combat turns cinematic mode off.")
+    elseif cmd:match("^camera") then
+        local arg = cmd:match("^camera%s+(%a+)$")
+        local on
+        if arg == "on" or arg == "off" then
+            on = arg == "on"
+        elseif cmd == "camera" then
+            on = not db.cameraPreview
+        else
+            return Print("/cine camera [on|off]")
+        end
+        ns.SetCameraPreview(on)
+        if ns.cameraPreviewSetting then ns.cameraPreviewSetting:NotifyUpdate() end
+        Print(on and "Camera preview on: move the Camera sliders (/cine config) to see them. /cine camera again puts your camera back."
+            or "Camera preview off.")
     elseif cmd:match("^mute") then
         if not Switch(cmd, "mute", "muteMusic") then return end
         Print(db.muteMusic and "Music muted in cinematic mode." or "Music plays in cinematic mode.")
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine camera [on|off] - try the camera options, /cine config - options")
     end
 end
 
@@ -426,6 +486,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
             Print("Restoring names, nameplates, graphics, camera and sound from the last cinematic session.")
             Exit()
         end
+        -- A /reload during the camera preview ends it: your camera comes back.
+        db.cameraPreview = nil
+        if not db.saved then RestoreCamera() end
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- Fires just before combat lockdown, so the UI, nameplates and Esc can still all come back
         -- now; waiting for the fight to end would leave you fighting blind. Epic battle keeps it

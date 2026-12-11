@@ -16,14 +16,17 @@ function ns.BuildSettings(db)
     end
 
     -- fmt formats the value shown beside the slider, e.g. "%d yd", or is a function of the value.
-    local function Slider(key, name, tooltip, fmt)
+    -- onChange, if given, runs whenever the value changes.
+    local function Slider(key, name, tooltip, fmt, onChange)
         local range = ns.SLIDERS[key]
         local options = Settings.CreateSliderOptions(range[1], range[2], range[3])
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
             if type(fmt) == "function" then return fmt(value) end
             return string.format(fmt, value)
         end)
-        return Settings.CreateSlider(category, Register(key, Settings.VarType.Number, name), options, tooltip)
+        local setting = Register(key, Settings.VarType.Number, name)
+        if onChange then setting:SetValueChangedCallback(onChange) end
+        return Settings.CreateSlider(category, setting, options, tooltip)
     end
 
     local RAISE_ONLY = " Only raises: if your own graphics setting is already higher, yours is kept."
@@ -34,25 +37,33 @@ function ns.BuildSettings(db)
         "Hide other players' names while cinematic mode is on. Turn this off to keep them, for group shots or role-play scenes. Your own name stays as you have it set either way.")
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Camera"))
-    local ASK = " Uses the game's experimental camera settings: the first time, the game may ask you to accept them once you leave cinematic mode. Click Accept; Disable resets them."
+    local ASK = " Uses the game's experimental camera settings: the first time, the game asks you to accept them. Click Accept; Disable resets them."
+    -- The preview: the camera options shown at once, interface and this page still up.
+    ns.cameraPreviewSetting = Settings.RegisterProxySetting(category, "EZCINEMATIC_CAMERA_PREVIEW",
+        Settings.VarType.Boolean, "Try the camera now", false,
+        function() return db.cameraPreview == true end,
+        function(value) ns.SetCameraPreview(value) end)
+    Settings.CreateCheckbox(category, ns.cameraPreviewSetting,
+        "Use the camera options below right away, without cinematic mode, so you can see each slider as you move it. Untick it (or /cine camera) to get your own camera back; a /reload does too." .. ASK)
     local function Off(fmt)
         return function(value)
             if math.abs(value) < 0.001 then return "Off" end
             return string.format(fmt, value)
         end
     end
+    local function Changed() ns.CameraChanged() end
     Slider("cameraHead", "Follow your character",
-        "The camera follows your character's head instead of staying at standing height, so it comes down when you sit, kneel or lie down, and sways with your moves. Higher follows more closely. Off leaves your camera as it is." .. ASK,
-        Off("%.1f"))
+        "The camera follows your character's head instead of staying at standing height, so it comes down when you sit, kneel or lie down, and sways with your moves. Higher follows more closely. Off leaves your camera as it is. While any camera option is on, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them." .. ASK,
+        Off("%.1f"), Changed)
     Slider("cameraSide", "Side offset",
         "Moves the camera sideways so your character stands off the middle of the shot: positive puts the camera to your right, negative to your left. Off keeps your character centered." .. ASK,
-        Off("%+.2f yd"))
+        Off("%+.2f yd"), Changed)
     Slider("cameraTilt", "Frame height",
         "Tilts the view so your character sits off the middle of the frame, more as you zoom out. Off keeps the game's usual framing." .. ASK,
         function(value)
             if value < 0.001 then return "Off" end
             return string.format("%d%%", math.floor(value * 100 + 0.5))
-        end)
+        end, Changed)
 
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Combat"))
     Check("epicBattle", "Epic battle",

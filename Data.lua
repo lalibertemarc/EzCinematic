@@ -75,12 +75,23 @@ ns.REFLECTION_CVARS = { "reflectionMode", "RAIDreflectionMode" }
 ns.REFLECTION_FULL = 3
 
 -- Blizzard's experimental "ActionCam" camera CVars, set from the Camera options while cinematic
--- mode is on and put back after. The game shows an "experimental feature" popup the first time
--- one changes (EXPERIMENTAL_CVAR_WARNING): Accept keeps them, Disable resets every test_ CVar.
+-- mode is on (or /cine camera's preview) and put back after. The game shows an "experimental
+-- feature" popup the first time one changes (EXPERIMENTAL_CVAR_WARNING): Accept keeps them,
+-- Disable resets every test_ CVar.
 ns.CAMERA_HEAD = "test_cameraHeadMovementStrength"   -- camera follows your head (0 = off)
 ns.CAMERA_SIDE = "test_cameraOverShoulder"           -- yards sideways (+ = camera to the right)
 ns.CAMERA_PITCH = "test_cameraDynamicPitch"          -- 1 = tilt the view, by the pad below
 ns.CAMERA_PAD = "test_cameraDynamicPitchBaseFovPad"
+-- Blizzard's Motion Sickness setting (Options > Accessibility) writes these two. Keep Character
+-- Centered is on by default and cancels the shoulder offset and head tracking, so while any camera
+-- option is used both are switched off, and yours come back with the rest.
+ns.CAMERA_FREE = {
+    CameraKeepCharacterCentered = "0",
+    CameraReduceUnexpectedMovement = "0",
+}
+-- Every CVar the camera options may touch: remembered before the first change.
+ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD }
+for name in pairs(ns.CAMERA_FREE) do table.insert(ns.CAMERA_CVARS, name) end
 
 -- Options page defaults. Safe on an 8 GB card: 256 clutter at 500 yd, terrain 1000 and full
 -- reflections together ran one out of video memory in a city (D3D12 framebuffer/texture asserts).

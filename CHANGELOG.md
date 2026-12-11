@@ -6,7 +6,8 @@
   - **Follow your character:** the camera follows your character's head, so it comes down with you when you sit, kneel or lie down.
   - **Side offset:** moves the camera sideways so your character stands off the middle of the shot.
   - **Frame height:** tilts the view so your character sits higher or lower in the frame.
-- All three are off by default and only apply while cinematic mode is on. Your own camera comes back when it turns off. They use the game's experimental camera settings, so the first time, the game may ask you to accept them when you leave cinematic mode: click **Accept**.
+  - **Try the camera now** (or `/cine camera`): see the camera options right away, without cinematic mode, while you move the sliders. Untick it to get your own camera back.
+- All three are off by default and apply while cinematic mode is on (or while you try them). Your own camera comes back afterwards. While one is used, the game's **Keep Character Centered** (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings, so the first time, the game asks you to accept them: click **Accept**.
 
 ## v1.7.2
 
