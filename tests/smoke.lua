@@ -149,10 +149,12 @@ _G.IsResting = function() return resting end
 _G.SetUIVisibility = function(on) uiShown = on end
 _G.FlipCameraYaw = function(d) yaw = (yaw + d) % 360 end
 -- Tilt (degrees, + = up) and zoom (yards) as the engine would move them.
+-- WoW's "view up" lifts the camera to look down at the ground: + here = toward the ground.
 pitch, pitchRate, camZoom = 0, 0, 15
-_G.MoveViewUpStart = function(speed) pitchRate = speed * 90 end
+local pitchCalls = 0
+_G.MoveViewUpStart = function(speed) pitchCalls = pitchCalls + 1; pitchRate = speed * 90 end
 _G.MoveViewUpStop = function() if pitchRate > 0 then pitchRate = 0 end end
-_G.MoveViewDownStart = function(speed) pitchRate = -speed * 90 end
+_G.MoveViewDownStart = function(speed) pitchCalls = pitchCalls + 1; pitchRate = -speed * 90 end
 _G.MoveViewDownStop = function() if pitchRate < 0 then pitchRate = 0 end end
 _G.GetCameraZoom = function() return camZoom end
 _G.CameraZoomIn = function(yards) camZoom = camZoom - yards end
@@ -288,13 +290,18 @@ check(math.abs(pitch) > 1, "camera tilts: " .. pitch)
 check(math.abs(pitch) <= EzCinematicDB.afkTilt + 0.5, "tilt stays within the swing: " .. pitch)
 check(camZoom < 15 - 1, "camera zooms in: " .. camZoom)
 check(camZoom >= 15 * (1 - EzCinematicDB.afkZoom / 100) - 1e-6, "zoom stays within its share: " .. camZoom)
-local maxTilt = 0
+check(pitch < 0, "the tilt starts toward the sky: " .. pitch)
+local maxTilt, lowest = 0, 0
+pitchCalls = 0
 for _ = 1, 40 do
     wait(1)
-    maxTilt = math.max(maxTilt, math.abs(pitch))
+    maxTilt = math.max(maxTilt, -pitch)
+    lowest = math.max(lowest, pitch)
 end
 check(maxTilt > EzCinematicDB.afkTilt - 1, "tilt reaches its swing: " .. maxTilt)
 check(maxTilt <= EzCinematicDB.afkTilt + 0.5, "tilt never passes its swing: " .. maxTilt)
+check(lowest < 0.3, "never looks further down than you left it: " .. lowest)
+check(pitchCalls <= 50, "few speed changes (smooth): " .. pitchCalls .. " in 40 s")
 
 key("LALT")
 check(on(), "a modifier alone doesn't wake you")

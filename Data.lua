@@ -133,7 +133,7 @@ ns.DEFAULTS = {
     -- AFK mode (AFK.lua): cinematic mode while you're away, the camera slowly turning around you.
     afk = false,             -- off until you turn it on
     afkTurn = 90,            -- seconds for the camera to go once around you (0 = it stays still)
-    afkTilt = 8,             -- degrees the camera looks up and down (0 = level)
+    afkTilt = 12,            -- degrees the camera rises toward the sky and back (0 = level)
     afkZoom = 30,            -- percent the camera eases in toward you and back (0 = stays)
     afkCard = true,          -- your name, place and time away at the bottom of the screen
     afkSkipInstance = false, -- don't start in a dungeon, raid, battleground or arena
@@ -154,7 +154,7 @@ ns.SLIDERS = {
     cameraSide = { -3, 3, 0.25 },
     cameraTilt = { 0, 1, 0.05 },
     afkTurn = { 0, 180, 10 },
-    afkTilt = { 0, 20, 2 },
+    afkTilt = { 0, 30, 2 },
     afkZoom = { 0, 60, 5 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
@@ -197,8 +197,9 @@ ns.CARD = {
 -- AFK mode (AFK.lua). Times in seconds.
 ns.AFK = {
     delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
-    tiltPeriod = 40, -- once up and down
-    tiltStep = 0.25, -- the tilt's speed is set this often
+    tiltPeriod = 40,  -- once up toward the sky and back
+    tiltPull = 0.5,   -- how hard the tilt is pulled back onto its path (a share a second)
+    tiltChange = 0.1, -- the game is told a new tilt speed once it's off by this share of the top speed
     tiltBack = 0.8,  -- coming back, the tilt eases back over this long
     zoomPeriod = 60, -- once in and back out
     zoomMin = 2,     -- yards: closer than this (first person), no zoom

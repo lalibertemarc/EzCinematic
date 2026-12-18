@@ -132,15 +132,20 @@ end
 ---------------------------------------------------------------------------
 -- Tilt and zoom
 ---------------------------------------------------------------------------
--- Tilt: the camera looks slowly up and down, db.afkTilt degrees each way, once every A.tiltPeriod.
--- FlipCameraYaw has no tilting twin, so MoveViewUpStart/DownStart run at a speed (a share of
--- cameraPitchMoveSpeed, degrees a second) set every A.tiltStep toward that wave, and the tilt is
--- counted from the speeds given (`tilted`). Coming back runs it the other way for A.tiltBack s:
--- back within a degree or so (frame timing; the game's tilt limit can stop it early, which is why
--- the swing stays small). Zoom: the camera eases in by db.afkZoom percent and back out, once every
--- A.zoomPeriod (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming back zooms out
--- by exactly what went in.
-local tilted, tiltDir, tiltSpeed, tiltWait = 0, 0, 0, 0
+-- Tilt: the camera rises slowly from your own framing toward the horizon and the sky, db.afkTilt
+-- degrees at most, and settles back, once every A.tiltPeriod; it never looks further down than you
+-- left it. In WoW "view up" lifts the camera to look down at the ground, so the sky is
+-- MoveViewDownStart (the camera dips and looks up) and the way back is MoveViewUpStart.
+-- FlipCameraYaw has no tilting twin, so they run at a speed (a share of cameraPitchMoveSpeed,
+-- degrees a second) following the wave's own speed, plus a gentle pull toward where it should be,
+-- and the tilt is counted from the speeds given (`tilted`, degrees skyward). The game is only told
+-- again once the speed is off by A.tiltChange of the wave's top speed (about once a second), so
+-- the motion stays smooth.
+-- Coming back runs it the other way for A.tiltBack s: back within a degree or so (frame timing;
+-- the game's tilt limit can stop it early). Zoom: the camera eases in by db.afkZoom percent and back
+-- out, once every A.zoomPeriod (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming
+-- back zooms out by exactly what went in.
+local tilted, tiltDir, tiltSpeed = 0, 0, 0
 local backToken          -- the running tilt back's token
 local zoomFrom, zoomed   -- zoom distance at the start (nil = no zoom), yards zoomed in so far
 
@@ -149,15 +154,15 @@ local function PitchSpeed()
     return full > 0 and full or 90
 end
 
--- dir 1 = up, -1 = down, 0 = still; speed = share of PitchSpeed().
+-- dir 1 = toward the sky, -1 = back down, 0 = still; speed = share of PitchSpeed().
 local function Pitch(dir, speed)
-    if not MoveViewUpStart then return end
-    if tiltDir == 1 and dir ~= 1 then MoveViewUpStop() end
-    if tiltDir == -1 and dir ~= -1 then MoveViewDownStop() end
+    if not MoveViewDownStart then return end
+    if tiltDir == 1 and dir ~= 1 then MoveViewDownStop() end
+    if tiltDir == -1 and dir ~= -1 then MoveViewUpStop() end
     if dir == 1 then
-        MoveViewUpStart(speed)
-    elseif dir == -1 then
         MoveViewDownStart(speed)
+    elseif dir == -1 then
+        MoveViewUpStart(speed)
     end
     tiltDir, tiltSpeed = dir, dir ~= 0 and speed or 0
 end
@@ -166,24 +171,25 @@ local function Tilt(t, elapsed)
     local db = ns.db
     tilted = tilted + tiltDir * tiltSpeed * PitchSpeed() * elapsed
     db.afkPitch = tilted -- for a /reload while away
-    tiltWait = tiltWait - elapsed
-    if tiltWait > 0 then return end
-    tiltWait = A.tiltStep
     local swing = tonumber(db.afkTilt) or 0
-    local target = swing * math.sin(2 * math.pi * (t + A.tiltStep) / A.tiltPeriod)
-    local rate = (target - tilted) / A.tiltStep -- degrees a second to be there at the next step
-    local speed = math.abs(rate) / PitchSpeed()
-    if speed < 1e-4 then
+    local w = 2 * math.pi / A.tiltPeriod
+    local target = swing * (1 - math.cos(w * t)) / 2 -- 0 (your framing) up to swing and back
+    local rate = swing * w * math.sin(w * t) / 2 + (target - tilted) * A.tiltPull -- degrees a second
+    local full = PitchSpeed()
+    local now = tiltDir * tiltSpeed * full -- degrees a second it moves at now
+    -- Told again only once off by A.tiltChange of the wave's top speed: small, rare steps.
+    if math.abs(rate - now) < A.tiltChange * swing * w / 2 then return end
+    if math.abs(rate) < 1e-3 then
         Pitch(0)
     else
-        Pitch(rate > 0 and 1 or -1, speed)
+        Pitch(rate > 0 and 1 or -1, math.abs(rate) / full)
     end
 end
 
--- Undoes `degrees` of tilt over A.tiltBack seconds.
+-- Undoes `degrees` of tilt (skyward) over A.tiltBack seconds.
 local function TiltBack(degrees)
     Pitch(0)
-    if not MoveViewUpStart or math.abs(degrees) < 0.05 then return end
+    if not MoveViewDownStart or math.abs(degrees) < 0.05 then return end
     local token = {}
     backToken = token
     Pitch(degrees > 0 and -1 or 1, math.abs(degrees) / A.tiltBack / PitchSpeed())
@@ -220,7 +226,7 @@ end
 local function StopCamera()
     StopTurning()
     TiltBack(tilted)
-    tilted, tiltWait = 0, 0
+    tilted = 0
     ns.db.afkPitch = nil
     ZoomBack(zoomed)
     zoomFrom, zoomed = nil, 0
@@ -314,7 +320,7 @@ local function Start()
     db.afkYaw, db.afkPitch, db.afkZoomed = nil, nil, nil
     backToken = nil
     Pitch(0)
-    tilted, tiltWait = 0, 0
+    tilted = 0
     StartZoom()
     catcher:EnableKeyboard(true)
     catcher:SetPropagateKeyboardInput(false)

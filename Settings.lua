@@ -76,7 +76,7 @@ function ns.BuildSettings(db)
             return string.format("%d s a turn", value)
         end)
     Slider("afkTilt", "Camera tilt",
-        "How far the camera slowly looks up toward the sky and down toward the ground while it turns. Off keeps it level. Coming back eases it back to where it was, within a degree or so.",
+        "How far the camera slowly rises from your own view toward the horizon and the sky while it turns, then settles back. It never looks further down than you left it. Off keeps it level. Coming back eases it back to where it was, within a degree or so. Close to the ground or a wall, the game can push the camera in as it dips.",
         function(value)
             if value <= 0 then return "Off" end
             return string.format("%d°", value)
