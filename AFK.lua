@@ -144,11 +144,13 @@ end
 -- the motion stays smooth.
 -- Coming back runs it the other way for A.tiltBack s: back within a degree or so (frame timing;
 -- the game's tilt limit can stop it early). Zoom: the camera eases in by db.afkZoom percent and back
--- out, once every A.zoomPeriod (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming
--- back zooms out by exactly what went in.
+-- out (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming back zooms out by exactly
+-- what went in. Like the tilt, its top speed is fixed, A.zoomSpeed percent of your distance a second
+-- (`zoomPhase` moves at 2 * zoomSpeed / percent): a bigger zoom takes longer, not faster.
 local tilted, tiltDir, tiltSpeed, tiltPhase = 0, 0, 0, 0
 local backToken          -- the running tilt back's token
 local zoomFrom, zoomed   -- zoom distance at the start (nil = no zoom), yards zoomed in so far
+local zoomPhase = 0
 
 local function PitchSpeed()
     local full = tonumber(GetCVar("cameraPitchMoveSpeed")) or 90
@@ -207,16 +209,18 @@ local function TiltBack(degrees)
 end
 
 local function StartZoom()
-    zoomFrom, zoomed = nil, 0
+    zoomFrom, zoomed, zoomPhase = nil, 0, 0
     local from = GetCameraZoom and tonumber(GetCameraZoom())
     -- First person (or nearly) has nothing to zoom in on.
     if from and from >= A.zoomMin and CameraZoomIn then zoomFrom = from end
 end
 
-local function Zoom(t)
+local function Zoom(elapsed)
     if not zoomFrom then return end
-    local share = (tonumber(ns.db.afkZoom) or 0) / 100
-    local want = zoomFrom * share * (1 - math.cos(2 * math.pi * t / A.zoomPeriod)) / 2 -- yards in
+    local percent = tonumber(ns.db.afkZoom) or 0
+    if percent <= 0 then return end
+    zoomPhase = zoomPhase + 2 * A.zoomSpeed / percent * elapsed
+    local want = zoomFrom * percent / 100 * (1 - math.cos(zoomPhase)) / 2 -- yards in
     local step = want - zoomed
     if math.abs(step) < 0.01 then return end
     if step > 0 then CameraZoomIn(step) else CameraZoomOut(-step) end
@@ -225,7 +229,7 @@ local function Zoom(t)
 end
 
 local function ZoomBack(yards)
-    if yards and yards > 0.01 and CameraZoomOut then CameraZoomOut(yards) end
+    if yards and yards > 1e-6 and CameraZoomOut then CameraZoomOut(yards) end
 end
 
 -- Everything the camera did while away, undone.
@@ -287,9 +291,8 @@ local driver = CreateFrame("Frame", nil, WorldFrame) -- keeps updating with the 
 local tick = 0
 
 local function OnUpdate(_, elapsed)
-    local t = GetTime() - since
     Tilt(elapsed)
-    Zoom(t)
+    Zoom(elapsed)
     if flipOK then
         local rate = Rate()
         if rate > 0 then

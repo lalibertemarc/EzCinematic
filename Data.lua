@@ -203,7 +203,7 @@ ns.AFK = {
     tiltPull = 0.5,   -- how hard the tilt is pulled back onto its path (a share a second)
     tiltChange = 0.1, -- the game is told a new tilt speed once it's off by this share of the top speed
     tiltBack = 0.8,  -- coming back, the tilt eases back over this long
-    zoomPeriod = 60, -- once in and back out
+    zoomSpeed = 1.57, -- percent of your distance a second at the middle of a zoom, whatever its size (30% = 60 s)
     zoomMin = 2,     -- yards: closer than this (first person), no zoom
     -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
     ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,

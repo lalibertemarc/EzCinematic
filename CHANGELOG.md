@@ -7,7 +7,7 @@
   - **Combat** always ends AFK mode, even with Epic battle on.
   - If you already turned cinematic mode on yourself, AFK mode leaves it alone, and coming back doesn't turn it off.
   - **Camera turn:** how long the camera takes to go once around you (90 seconds by default, Off keeps it still).
-  - **Camera tilt:** while it turns, the camera slowly rises from your own view toward the horizon and the sky, then settles back, never looking further down than you left it (12° by default, up to 30°, Off keeps it level). It always moves at the same gentle speed: a bigger tilt just takes longer. **Camera zoom:** it also eases in toward you and back out (30% by default, Off keeps your zoom). Coming back puts your zoom back exactly and eases the tilt back to where it was.
+  - **Camera tilt:** while it turns, the camera slowly rises from your own view toward the horizon and the sky, then settles back, never looking further down than you left it (12° by default, up to 30°, Off keeps it level). **Camera zoom:** it also eases in toward you and back out (30% by default, Off keeps your zoom). Both move at the same gentle speed whatever their size: a bigger tilt or zoom just takes longer. Coming back puts your zoom back exactly and eases the tilt back to where it was.
   - **Show who's away** turns the card off.
   - Want it only some of the time? Tick **Not in dungeons or raids**, **Not in a group** or **Not in inns or cities**, and you stay a plain AFK there.
   - Type `/cine afk test` to try it without going AFK.

@@ -82,7 +82,7 @@ function ns.BuildSettings(db)
             return string.format("%d°", value)
         end)
     Slider("afkZoom", "Camera zoom",
-        "How far the camera slowly eases in toward you, then back out. Off keeps your zoom. Coming back puts your zoom back as it was.",
+        "How far the camera slowly eases in toward you, then back out. Always at the same gentle speed: a bigger zoom takes longer. Off keeps your zoom. Coming back puts your zoom back as it was.",
         function(value)
             if value <= 0 then return "Off" end
             return string.format("%d%%", value)

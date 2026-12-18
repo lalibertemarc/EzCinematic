@@ -540,6 +540,30 @@ check(math.abs(slowTop - bigTop) < 0.25, string.format("same top tilt speed at 1
 check(slowHigh > 11 and bigHigh > 29, string.format("each reaches its tilt: %.1f, %.1f", slowHigh, bigHigh))
 EzCinematicDB.afkTilt = 12
 
+-- The same top zoom speed (share of your distance) whatever its size; each reaches its size.
+local function zoomRun(percent, seconds)
+    EzCinematicDB.afkZoom = percent
+    camZoom = 15
+    goAway()
+    wait(2.1)
+    local top, closest, last = 0, 15, camZoom
+    for _ = 1, seconds * 10 do
+        wait(0.1)
+        top = math.max(top, math.abs(camZoom - last) / 0.1 / 15 * 100)
+        closest = math.min(closest, camZoom)
+        last = camZoom
+    end
+    comeBack()
+    check(math.abs(camZoom - 15) < 1e-6, "zoom back exactly after " .. percent .. "%: " .. camZoom)
+    return top, closest
+end
+local smallTop, smallClose = zoomRun(30, 60)
+local bigZoomTop, bigClose = zoomRun(60, 120)
+check(math.abs(smallTop - bigZoomTop) < 0.15,
+    string.format("same top zoom speed at 30%% and 60%%: %.2f vs %.2f %%/s", smallTop, bigZoomTop))
+check(smallClose < 15 * 0.71 and bigClose < 15 * 0.41, string.format("each reaches its zoom: %.2f, %.2f", smallClose, bigClose))
+EzCinematicDB.afkZoom = 30
+
 -- First person: nothing to zoom in on.
 camZoom = 0
 goAway()
