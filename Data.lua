@@ -137,6 +137,9 @@ ns.DEFAULTS = {
     afkSkipInstance = false, -- don't start in a dungeon, raid, battleground or arena
     afkSkipGroup = false,    -- don't start in a party or raid
     afkSkipResting = false,  -- don't start in an inn or a city
+    -- Fishing scene (Fishing.lua, needs EzFishing): cinematic mode while you fish.
+    fishScene = false,       -- off until you turn it on
+    fishCard = true,         -- where you fish and what you caught, at the bottom of the screen
 }
 
 -- Slider ranges (min, max, step). Maxima are values the client is known to accept.
@@ -175,16 +178,21 @@ ns.PLACE = {
     fadeOut = 2,
 }
 
--- AFK mode (AFK.lua). Times in seconds; sizes and `bottom` in screen units (768 = screen height).
--- The card uses the place names' font and colors.
+-- The card at the bottom of the screen in AFK mode and the Fishing scene (Card.lua): the place
+-- names' font and colors. Sizes and `bottom` in screen units (768 = screen height), times in seconds.
+ns.CARD = {
+    bottom = 70,
+    titleSize = 26,
+    infoSize = 15,
+    detailSize = 13,
+    detailColor = { 0.7, 0.68, 0.62 },
+    badColor = "|cffff7a6b", -- a lure that ran out
+    fadeIn = 1.5,
+}
+
+-- AFK mode (AFK.lua). Times in seconds.
 ns.AFK = {
     delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
-    bottom = 70,
-    nameSize = 26,
-    infoSize = 15,
-    placeSize = 13,
-    placeColor = { 0.7, 0.68, 0.62 },
-    fadeIn = 1.5,
     -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
     ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
         LMETA = true, RMETA = true },

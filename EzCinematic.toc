@@ -6,12 +6,14 @@
 ## Category: Audio & Video
 ## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
 ## SavedVariables: EzCinematicDB
-## OptionalDeps: EzSoundMixer
+## OptionalDeps: EzSoundMixer, EzFishing
 ## X-Curse-Project-ID: 1734454
 
 Data.lua
 Core.lua
 ZoneText.lua
 Controls.lua
+Card.lua
 AFK.lua
+Fishing.lua
 Settings.lua

@@ -39,38 +39,10 @@ local function Skipped(db)
 end
 
 ---------------------------------------------------------------------------
--- Card: name, who you are, where and for how long. Place-name font and colors, no box.
+-- Card (Card.lua): name, who you are, where and for how long.
 ---------------------------------------------------------------------------
-local card = CreateFrame("Frame", "EzCinematicAfkCard")
-ns.OnWorld(card)
-card:SetFrameStrata("HIGH")
-card:SetSize(900, 90)
-card:SetPoint("BOTTOM", WorldFrame, "BOTTOM", 0, A.bottom)
-card:EnableMouse(false)
-card:Hide()
-
-local function Text(size, color)
-    local fs = card:CreateFontString(nil, "OVERLAY")
-    if not fs:SetFont(ns.PLACE.font, size, "") then fs:SetFontObject("GameFontNormalLarge") end
-    fs:SetTextColor(color[1], color[2], color[3])
-    fs:SetShadowColor(0, 0, 0, 0.9)
-    fs:SetShadowOffset(1, -1)
-    return fs
-end
-local nameText = Text(A.nameSize, ns.PLACE.titleColor)
-nameText:SetPoint("TOP", card, "TOP", 0, 0)
-local aboutText = Text(A.infoSize, ns.PLACE.subColor)
-aboutText:SetPoint("TOP", nameText, "BOTTOM", 0, -5)
-local placeText = Text(A.placeSize, A.placeColor)
-placeText:SetPoint("TOP", aboutText, "BOTTOM", 0, -5)
-
-local function Clean(text)
-    if type(text) ~= "string" or text == "" then return nil end
-    if issecretvalue and issecretvalue(text) then return nil end
-    return text
-end
-
-local DOT = "  ·  "
+local card = ns.NewCard("EzCinematicAfkCard")
+local Clean, DOT = ns.CleanText, ns.DOT
 
 -- "First Surname" (Forever's second return is the surname).
 local function Who()
@@ -106,21 +78,14 @@ end
 
 -- "Tirisfal Glades, Brill  ·  away 4:05  ·  21:47"
 local function Place()
-    local zone = Clean(GetRealZoneText()) or Clean(GetZoneText())
-    local sub = Clean(GetSubZoneText())
-    local line = zone or ""
-    if sub and sub ~= zone then line = (zone and zone .. ", " or "") .. sub end
+    local line = ns.PlaceText()
     if line ~= "" then line = line .. DOT end
     return line .. "away " .. ns.AwayTime(GetTime() - (since or GetTime())) .. DOT .. date("%H:%M")
 end
 
-local function Fill()
-    nameText:SetText(Who())
-    aboutText:SetText(About())
-    placeText:SetText(Place())
+function card:Refresh()
+    self:SetLines(Who(), About(), Place())
 end
-
-local function CardWanted() return active and ns.db.afkCard end
 
 ---------------------------------------------------------------------------
 -- Camera turn
@@ -222,12 +187,10 @@ local function OnUpdate(_, elapsed)
         end
     end
     if card:IsShown() then
-        local shown = math.min(1, (GetTime() - since) / A.fadeIn)
-        card:SetAlpha(shown * ns.PLACE.alpha)
         tick = tick - elapsed
         if tick <= 0 then
             tick = 1
-            placeText:SetText(Place())
+            card.detail:SetText(Place())
         end
     end
 end
@@ -237,7 +200,7 @@ local function Cleanup()
     ns.db.afkMode = nil
     driver:SetScript("OnUpdate", nil)
     catcher:Hide()
-    card:Hide()
+    card:Close()
     StopTurning()
 end
 
@@ -252,9 +215,8 @@ local function Start()
     catcher:SetPropagateKeyboardInput(false)
     catcher:Show()
     if db.afkCard then
-        Fill()
-        card:SetAlpha(0)
-        card:Show()
+        card:Refresh()
+        card:Open()
     end
     StartTurning()
     driver:SetScript("OnUpdate", OnUpdate)
@@ -357,9 +319,6 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_FLAGS_CHANGED")
-events:RegisterEvent("SCREENSHOT_STARTED")
-events:RegisterEvent("SCREENSHOT_SUCCEEDED")
-events:RegisterEvent("SCREENSHOT_FAILED")
 events:RegisterEvent("ADDON_ACTION_BLOCKED")
 events:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 events:SetScript("OnEvent", function(_, event, arg1, arg2)
@@ -379,13 +338,6 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         db.afkMode = nil
         -- Still away after a reload: that AFK is over for AFK mode.
         if IsAway() then dismissed = true end
-    elseif event == "SCREENSHOT_STARTED" then
-        card:Hide() -- out of the shot, as the camera controls are
-    elseif event == "SCREENSHOT_SUCCEEDED" or event == "SCREENSHOT_FAILED" then
-        if CardWanted() then
-            Fill()
-            card:Show()
-        end
     elseif arg1 == addonName and type(arg2) == "string" and arg2:find("FlipCameraYaw", 1, true) then
         -- The game won't let addons turn the camera this way: ElvUI's way instead, without the
         -- exact way back.

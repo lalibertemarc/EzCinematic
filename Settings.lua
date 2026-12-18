@@ -84,6 +84,17 @@ function ns.BuildSettings(db)
     Check("afkSkipResting", "Not in inns or cities",
         "AFK mode doesn't start while you're resting (an inn or a city): you stay a plain AFK there.")
 
+    -- EzFishing is an optional dependency, so it has loaded by now if it's going to.
+    if EzFishingAPI then
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Fishing scene"))
+        local _, fish = Check("fishScene", "Fishing scene",
+            "While you fish with EzFishing, cinematic mode turns on by itself: the interface, names and nameplates step aside and the graphics go up, leaving you, the water and the bobber. Your Cast/Hook key and double right-click work as usual, and EzFishing's own fishing sound stays as you set it there. It ends when you walk off, stop fishing, or combat starts; your next cast brings it back. Also /cine fish.")
+        ns.fishSetting = fish
+        fish:SetValueChangedCallback(function(_, value) ns.FishChanged(value) end)
+        Check("fishCard", "Show your catch",
+            "Where you're fishing, your catches this session, the last one and your lure's time left, softly at the bottom of the screen. It hides itself while a screenshot is taken.")
+    end
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Combat"))
     Check("epicBattle", "Epic battle",
         "Stay in cinematic mode when combat starts, to film or screenshot your fights without the interface. Off by default: combat turns cinematic mode off so you never fight blind. While it's on, turning cinematic mode off during a fight brings names, nameplates and graphics back when combat ends; press Alt+Z to see your interface right away.")

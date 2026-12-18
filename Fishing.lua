@@ -1,0 +1,164 @@
+-- EzCinematic: Fishing scene (needs EzFishing). Your cast puts you in cinematic mode: the
+-- interface, names and nameplates step aside and the graphics go up, leaving you, the water and
+-- the bobber. It ends when EzFishing's fishing mode does (a while after your last cast, or the
+-- pole comes off), when you walk off, or when combat starts (Epic battle or not); the next cast
+-- brings it back. Unlike AFK mode there's no key catcher and no camera turn: your Cast/Hook key,
+-- double right-click and the camera stay yours. The volumes are EzFishing's (its splash mix) and
+-- are never touched here. A small card at the bottom says where you fish and what you caught.
+-- Cinematic mode you turned on yourself is left alone.
+local _, ns = ...
+
+local active    -- the scene is on (it turned cinematic mode on)
+local dismissed -- cinematic mode ended some other way (the key, Esc) while fishing: no comeback
+                -- until EzFishing's fishing mode ends
+local lureOut   -- EzFishing said the lure ran out (until a lure is on again)
+
+local function API() return EzFishingAPI end
+
+---------------------------------------------------------------------------
+-- Card (Card.lua): where, how many, the last catch and the lure.
+---------------------------------------------------------------------------
+local card = ns.NewCard("EzCinematicFishCard")
+local DOT = ns.DOT
+
+local function Plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
+
+function card:Refresh()
+    local api = API()
+    local s = api and api.Session and api.Session() or {}
+    local catches, escapes = tonumber(s.catches) or 0, tonumber(s.escapes) or 0
+    local info
+    if catches == 0 then
+        info = "No catch yet"
+    else
+        info = Plural(catches, "catch", "catches")
+        if s.perHour then info = info .. DOT .. string.format("%d an hour", math.floor(s.perHour + 0.5)) end
+    end
+    if escapes > 0 then info = info .. DOT .. escapes .. " got away" end
+    local parts = {}
+    if type(s.last) == "string" then parts[#parts + 1] = "Last: " .. s.last end
+    local lure = tonumber(s.lure)
+    if lure then
+        lureOut = nil
+        parts[#parts + 1] = "Lure " .. ns.AwayTime(lure)
+    elseif lureOut then
+        parts[#parts + 1] = ns.CARD.badColor .. "Lure ran out|r"
+    end
+    self:SetLines(ns.PlaceText(), info, table.concat(parts, DOT))
+end
+
+-- Once a second while the scene is on: the lure's time left.
+local driver = CreateFrame("Frame", nil, WorldFrame) -- keeps updating with the interface hidden
+local tick = 0
+local function OnUpdate(_, elapsed)
+    tick = tick - elapsed
+    if tick > 0 then return end
+    tick = 1
+    if card:IsShown() then card:Refresh() end
+end
+
+---------------------------------------------------------------------------
+-- Start / leave
+---------------------------------------------------------------------------
+local function Cleanup()
+    active = false
+    ns.db.fishMode = nil
+    driver:SetScript("OnUpdate", nil)
+    card:Close()
+end
+
+local function Start()
+    local db = ns.db
+    ns.CloseControls()
+    if not ns.EnterCinematic(true) then return end -- true: the volumes stay EzFishing's
+    active = true
+    db.fishMode = true
+    if db.fishCard then
+        card:Refresh()
+        card:Open()
+    end
+    tick = 1
+    driver:SetScript("OnUpdate", OnUpdate)
+end
+
+local function Leave()
+    if not active then return end
+    Cleanup()
+    ns.ExitCinematic()
+end
+
+-- Cinematic mode is ending, for any reason (Core's Restore). Ended some other way than by the
+-- scene itself while you're still fishing: it waits for the fishing to end.
+function ns.StopFishScene()
+    if active then
+        Cleanup()
+        local api = API()
+        if api and api.IsActive and api.IsActive() then dismissed = true end
+    end
+    if ns.db then ns.db.fishMode = nil end
+end
+
+function ns.FishSceneActive() return active == true end
+
+local function CanStart(db)
+    return db.fishScene and not active and not dismissed and not db.saved and not InCombatLockdown()
+end
+
+-- EzFishingAPI.Register's listener.
+local function OnFishing(kind)
+    local db = ns.db
+    if not db then return end
+    if kind == "cast" then
+        if CanStart(db) then Start() end
+    elseif kind == "stop" then
+        dismissed, lureOut = nil, nil
+        Leave()
+    elseif kind == "lure" then
+        lureOut = true
+        if card:IsShown() then card:Refresh() end
+    elseif kind == "stats" then
+        if card:IsShown() then card:Refresh() end
+    end
+end
+
+-- The options page's checkbox and /cine fish on|off.
+function ns.FishChanged(on)
+    if not on then Leave() end
+end
+
+function ns.FishCommand(cmd)
+    local db = ns.db
+    if not API() then return ns.Print("The Fishing scene needs EzFishing.") end
+    local arg = cmd:match("^fish%s+(%a+)$")
+    if arg == "on" then
+        db.fishScene = true
+    elseif arg == "off" then
+        db.fishScene = false
+    elseif cmd == "fish" then
+        db.fishScene = not db.fishScene
+    else
+        return ns.Print("/cine fish [on|off]")
+    end
+    if ns.fishSetting then ns.fishSetting:NotifyUpdate() end
+    ns.FishChanged(db.fishScene)
+    ns.Print(db.fishScene and "Fishing scene on: your next cast hides the interface. It comes back when you walk off or stop fishing."
+        or "Fishing scene off.")
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_LOGIN")
+events:RegisterEvent("PLAYER_STARTED_MOVING")
+events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_LOGIN" then
+        -- EzFishing is an optional dependency: loaded by now if it's going to be.
+        local api = API()
+        if api and api.Register then api.Register(OnFishing) end
+    elseif event == "PLAYER_STARTED_MOVING" then
+        -- Walking off: the scene ends at once rather than when EzFishing's mode times out. Your
+        -- next cast starts it again.
+        Leave()
+    end
+end)

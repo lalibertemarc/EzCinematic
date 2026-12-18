@@ -10,6 +10,11 @@
   - Want it only some of the time? Tick **Not in dungeons or raids**, **Not in a group** or **Not in inns or cities**, and you stay a plain AFK there.
   - Type `/cine afk test` to try it without going AFK.
   - Your target can't be cleared for you while you're away, so its name stays on screen.
+- New **Fishing scene** for **EzFishing** users (off by default: turn it on under **Fishing scene** on the options page, or type `/cine fish on`). Your cast hides the interface, names and nameplates and raises the graphics, leaving just you, the water and the bobber.
+  - Your **Cast/Hook key** and double right-click work as usual, the camera is yours, and EzFishing's fishing sound (loud splashes) stays exactly as you set it there.
+  - It ends when you walk off, when you stop fishing, or when combat starts (even with Epic battle on); your next cast brings it back. Pressed your cinematic key or Esc to leave? It stays off until you're done fishing.
+  - **Show your catch:** a small card at the bottom of the screen shows where you're fishing, your catches this session, the last one and your lure's time left, and says when the lure runs out. It hides itself while a screenshot is taken.
+- Turning cinematic mode on yourself while EzFishing's fishing sound is on now leaves the volumes to EzFishing. Before, your normal volumes could be lost when both ended.
 
 ## v1.8.0
 

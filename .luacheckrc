@@ -18,7 +18,7 @@ read_globals = {
     -- Namespaced APIs
     "C_CVar", "C_AddOns",
     -- Other addons' saved variables (read-only)
-    "EzSoundMixerDB",
+    "EzSoundMixerDB", "EzFishingAPI",
     -- Settings panel
     "Settings", "CreateSettingsListSectionHeaderInitializer", "MinimalSliderWithSteppersMixin",
     -- Global APIs

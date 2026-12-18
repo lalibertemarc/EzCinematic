@@ -1,7 +1,9 @@
--- AFK mode's state machine on a stubbed game API, with the whole addon loaded: going away and
--- coming back (key, click, the flag), the camera turn and its way back, modifier and screenshot
--- keys, combat (Epic battle too), cinematic mode already on by hand, a quick away-and-back, the
--- "Don't start…" choices, a chat lockdown, and a /reload while away.
+-- AFK mode's and the Fishing scene's state machines on a stubbed game API, with the whole addon
+-- loaded. AFK: going away and coming back (key, click, the flag), the camera turn and its way back,
+-- modifier and screenshot keys, combat (Epic battle too), cinematic mode already on by hand, a
+-- quick away-and-back, the "Don't start…" choices, a chat lockdown, and a /reload while away.
+-- Fishing (a stand-in EzFishingAPI): cast, recast, the card, walking off, the end of fishing,
+-- combat, leaving by hand, cinematic mode by hand, a /reload, and volumes never written.
 -- lua tests/smoke.lua (inside the addon folder).
 
 local checks, failed = 0, 0
@@ -99,9 +101,13 @@ local cvars = {
     nameplateShowEnemies = "1", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1",
     weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180",
 }
+local writes = {} -- CVar name -> times written
 _G.C_CVar = {
     GetCVar = function(n) return cvars[n] end,
-    SetCVar = function(n, v) if cvars[n] ~= nil then cvars[n] = tostring(v) end end,
+    SetCVar = function(n, v)
+        writes[n] = (writes[n] or 0) + 1
+        if cvars[n] ~= nil then cvars[n] = tostring(v) end
+    end,
     GetCVarBool = function(n) return cvars[n] == "1" end,
 }
 
@@ -178,7 +184,30 @@ _G.Settings = Any
 _G.CreateSettingsListSectionHeaderInitializer = Any
 _G.MinimalSliderWithSteppersMixin = Any
 
-local FILES = { "Data.lua", "Core.lua", "ZoneText.lua", "Controls.lua", "AFK.lua", "Settings.lua" }
+-- A stand-in for EzFishing's API (EzFishing/API.lua): fishing mode and its listeners.
+local fishing = { active = false, listeners = {}, session = { casts = 0, catches = 0, escapes = 0 } }
+_G.EzFishingAPI = {
+    Register = function(fn) fishing.listeners[#fishing.listeners + 1] = fn end,
+    IsActive = function() return fishing.active end,
+    Session = function() return fishing.session end,
+}
+local function tellFishing(kind, ...)
+    for _, fn in ipairs(fishing.listeners) do fn(kind, ...) end
+end
+local function cast()
+    if not fishing.active then
+        fishing.active = true
+        tellFishing("start")
+    end
+    tellFishing("cast")
+end
+local function stopFishing(reason)
+    fishing.active = false
+    tellFishing("stop", reason)
+end
+
+local FILES = { "Data.lua", "Core.lua", "ZoneText.lua", "Controls.lua", "Card.lua", "AFK.lua", "Fishing.lua",
+    "Settings.lua" }
 local ns
 -- Loads the addon as the game would at login or after a /reload (saved variables kept).
 local function load(reloading)
@@ -187,6 +216,7 @@ local function load(reloading)
         if f ~= UIParent and f ~= WorldFrame then table.remove(frames, i) end
     end
     timers = {}
+    fishing.listeners = {}
     ns = {}
     for _, file in ipairs(FILES) do assert(loadfile(file))("EzCinematic", ns) end
     fire("ADDON_LOADED", "EzCinematic")
@@ -461,6 +491,117 @@ wait(2)
 check(near(yaw, blockedAt), "no more FlipCameraYaw once blocked")
 comeBack()
 check(not on(), "still leaves after a block")
+
+comeBack()
+
+---------------------------------------------------------------------------
+-- Fishing scene
+---------------------------------------------------------------------------
+local function fishCard() return _G.EzCinematicFishCard end
+local function soundWrites()
+    local n = 0
+    for name, times in pairs(writes) do
+        if name:find("^Sound_") then n = n + times end
+    end
+    return n
+end
+
+wait(3) -- the volume fade back from AFK mode lands first
+eq(EzCinematicDB.fishScene, false, "Fishing scene is off by default")
+cast()
+check(not on(), "off: a cast changes nothing")
+stopFishing("idle")
+
+SlashCmdList.EZCINEMATIC("fish on")
+eq(EzCinematicDB.fishScene, true, "/cine fish on")
+local sound = soundWrites()
+cast()
+check(on(), "a cast starts the scene")
+check(not uiShown, "interface hidden while fishing")
+eq(EzCinematicDB.fishMode, true, "fishMode saved")
+eq(EzCinematicDB.keepSound, true, "volumes left to EzFishing")
+check(not catcher():IsShown(), "no key catcher: the Cast/Hook key is yours")
+check(fishCard():IsShown(), "fishing card shown")
+eq(fishCard().info.text, "No catch yet", "card before a catch")
+wait(5)
+local turnedBefore = yaw
+cast()
+check(on(), "a recast keeps it on")
+check(near(yaw, turnedBefore), "no camera turn while fishing")
+
+fishing.session = { casts = 2, catches = 3, escapes = 1, perHour = 41.6, last = "Raw Brilliant Smallfish" }
+tellFishing("stats")
+eq(fishCard().info.text, "3 catches" .. ns.DOT .. "42 an hour" .. ns.DOT .. "1 got away", "card counts")
+check(fishCard().detail.text:find("Last: Raw Brilliant Smallfish", 1, true), "card names the last catch")
+tellFishing("lure")
+check(fishCard().detail.text:find("Lure ran out", 1, true), "card says the lure ran out")
+fishing.session.lure = 125
+wait(1.1)
+check(fishCard().detail.text:find("Lure 2:05", 1, true), "card counts the lure down")
+check(not fishCard().detail.text:find("ran out", 1, true), "a new lure clears the warning")
+
+fire("PLAYER_STARTED_MOVING")
+check(not on() and uiShown, "walking off ends it")
+check(not fishCard():IsShown(), "card gone")
+cast()
+check(on(), "the next cast brings it back")
+stopFishing("idle")
+check(not on() and uiShown, "the end of fishing ends it")
+eq(soundWrites(), sound, "the scene never writes a volume (EzFishing would keep it as yours)")
+eq(EzCinematicDB.keepSound, nil, "keepSound cleared")
+
+-- Combat, Epic battle or not.
+EzCinematicDB.epicBattle = true
+cast()
+fire("PLAYER_REGEN_DISABLED")
+check(not on(), "combat ends the scene even with Epic battle")
+stopFishing("combat")
+EzCinematicDB.epicBattle = false
+
+-- Left by hand (the key, Esc): no comeback until this fishing ends.
+cast()
+EzCinematic_Toggle()
+check(not on(), "left by hand")
+cast()
+check(not on(), "no comeback while still fishing")
+stopFishing("idle")
+cast()
+check(on(), "the next fishing starts it again")
+stopFishing("idle")
+
+-- Cinematic mode by hand before fishing: left alone.
+EzCinematic_Toggle()
+cast()
+eq(EzCinematicDB.fishMode, nil, "hand-made cinematic mode isn't taken over")
+stopFishing("idle")
+check(on(), "the end of fishing leaves hand-made cinematic mode on")
+EzCinematic_Toggle()
+
+-- Cinematic mode by hand while EzFishing's mix is on: volumes left to EzFishing too.
+SlashCmdList.EZCINEMATIC("fish off")
+cast()
+sound = soundWrites()
+EzCinematic_Toggle()
+check(on(), "on by hand while fishing")
+EzCinematic_Toggle()
+eq(soundWrites(), sound, "by hand while fishing: no volume written")
+stopFishing("idle")
+SlashCmdList.EZCINEMATIC("fish on")
+
+-- /reload in the scene.
+cast()
+sound = soundWrites()
+load(true)
+fishing.active = false
+check(not on() and uiShown, "login restore after a /reload while fishing")
+eq(EzCinematicDB.fishMode, nil, "fishMode cleared after the reload")
+eq(EzCinematicDB.keepSound, nil, "keepSound cleared after the reload")
+eq(soundWrites(), sound, "the reload restore writes no volume")
+cast()
+check(on(), "fishing after the reload starts it")
+SlashCmdList.EZCINEMATIC("fish off")
+check(not on(), "/cine fish off ends it")
+stopFishing("idle")
 
 print(string.format("%d checks, %d failed", checks, failed))
 if failed > 0 then os.exit(1) end

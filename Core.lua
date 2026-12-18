@@ -280,7 +280,7 @@ end
 -- While cinematic mode is on: fades to the mix as the options now say. Channels the mix leaves
 -- alone go back to your own volumes (unmuting music with "Change volumes" off).
 local function UpdateSound()
-    if not db.saved or pendingExit then return end
+    if not db.saved or pendingExit or db.keepSound then return end
     local targets = SoundTargets()
     for _, name in ipairs(ns.SOUND_CVARS) do
         if targets[name] == nil then targets[name] = db.saved[name] end
@@ -363,24 +363,34 @@ end
 ---------------------------------------------------------------------------
 -- Enter / exit
 ---------------------------------------------------------------------------
--- quiet: started by AFK mode (AFK.lua), which can't clear your target and says nothing about it.
-local function Enter(quiet)
+-- quiet: started by AFK mode or the Fishing scene, which can't clear your target and say nothing
+-- about it. keepSound: the volumes are left alone (the Fishing scene: EzFishing has its own mix),
+-- so they're neither saved nor put back.
+local function Enter(quiet, keepSound)
     if InCombatLockdown() then
         if not quiet then Print("Can't start cinematic mode in combat.") end
         return
     end
+    -- While EzFishing's fishing mix is on, the volumes are its own: saving them as yours and fading
+    -- over them would leave its mix as "your" volumes once both are done.
+    if EzFishingAPI and EzFishingAPI.IsActive and EzFishingAPI.IsActive() then keepSound = true end
     -- Leaving cinematic mode may still be fading back to your volumes: those are yours.
     local yours = StopFade()
     db.saved = {}
-    Snapshot(ns.SOUND_CVARS)
-    if yours then
-        for name, value in pairs(yours) do db.saved[name] = value end
+    db.keepSound = keepSound or nil
+    if keepSound then
+        if yours then SetFinal(yours) end
+    else
+        Snapshot(ns.SOUND_CVARS)
+        if yours then
+            for name, value in pairs(yours) do db.saved[name] = value end
+        end
     end
     HideNames(ns.HIDE_CVARS)
     if db.hidePlayerNames then HideNames(ns.PLAYER_NAME_CVARS) end
     BoostGraphics()
     ApplyCamera()
-    FadeSound(SoundTargets())
+    if not keepSound then FadeSound(SoundTargets()) end
     SetUIShown(false)
     SetEscOverride(true)
     SetClearOnPress(false)
@@ -397,14 +407,20 @@ local function Restore()
         if IS_SOUND[name] then sound[name] = value else SetCVar(name, value) end
     end
     db.saved = nil
+    -- Volumes left alone going in stay alone coming out: not even rewritten as they are, since
+    -- EzFishing takes any sound change during its fishing mix as yours to put back.
+    local keepSound = db.keepSound
+    db.keepSound = nil
     ns.HidePlace()
     ns.CloseControls()
     if not db.cameraPreview then RestoreCamera() end
-    FadeSound(sound)
+    if not keepSound then FadeSound(sound) end
     SetUIShown(true)
     SetEscOverride(false)
     SetClearOnPress(true)
-    ns.StopAfk() -- last: whatever happens there, the interface is back
+    -- Last: whatever happens there, the interface is back.
+    ns.StopAfk()
+    ns.StopFishScene()
 end
 
 local function Exit()
@@ -424,10 +440,10 @@ function EzCinematic_Toggle()
     if db.saved then Exit() else Enter() end
 end
 
--- For AFK mode (AFK.lua): true once cinematic mode is on.
-function ns.EnterCinematic()
+-- For AFK mode (AFK.lua) and the Fishing scene (Fishing.lua): true once cinematic mode is on.
+function ns.EnterCinematic(keepSound)
     if not db or db.saved or pendingExit then return false end
-    Enter(true)
+    Enter(true, keepSound)
     return db.saved ~= nil
 end
 
@@ -495,13 +511,15 @@ SlashCmdList.EZCINEMATIC = function(msg)
             or "Place names off.")
     elseif cmd:match("^afk") then
         ns.AfkCommand(cmd)
+    elseif cmd:match("^fish") then
+        ns.FishCommand(cmd)
     elseif cmd:match("^mute") then
         if not Switch(cmd, "mute", "muteMusic") then return end
         Print(db.muteMusic and "Music muted in cinematic mode." or "Music plays in cinematic mode.")
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine afk [on|off|test] - cinematic mode while you're away, /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine afk [on|off|test] - cinematic mode while you're away, /cine fish [on|off] - cinematic mode while you fish (EzFishing), /cine config - options")
     end
 end
 
@@ -543,10 +561,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- Fires just before combat lockdown, so the UI, nameplates and Esc can still all come back
         -- now; waiting for the fight to end would leave you fighting blind. Epic battle keeps it
         -- on for filming fights: leaving then waits for combat to end.
-        -- The camera controls' keys are override bindings, also locked in combat. AFK mode always
-        -- ends: you're needed back, Epic battle or not.
+        -- The camera controls' keys are override bindings, also locked in combat. AFK mode and the
+        -- Fishing scene always end: you're needed back, Epic battle or not.
         ns.CloseControls()
-        if db and db.saved and not pendingExit and (not db.epicBattle or db.afkMode) then
+        if db and db.saved and not pendingExit and (not db.epicBattle or db.afkMode or db.fishMode) then
             Print("Combat started, leaving cinematic mode.")
             Exit()
         end
