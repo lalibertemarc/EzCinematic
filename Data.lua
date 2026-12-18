@@ -142,6 +142,7 @@ ns.DEFAULTS = {
     -- Fishing scene (Fishing.lua, needs EzFishing): cinematic mode while you fish.
     fishScene = false,       -- off until you turn it on
     fishCard = true,         -- where you fish and what you caught, at the bottom of the screen
+    fishSway = 15,           -- degrees the camera drifts left and right of your framing (0 = still)
 }
 
 -- Slider ranges (min, max, step). Maxima are values the client is known to accept.
@@ -156,6 +157,7 @@ ns.SLIDERS = {
     afkTurn = { 0, 180, 10 },
     afkTilt = { 0, 30, 2 },
     afkZoom = { 0, 60, 5 },
+    fishSway = { 0, 45, 5 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
 
@@ -206,6 +208,12 @@ ns.AFK = {
     -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
     ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
         LMETA = true, RMETA = true },
+}
+
+-- Fishing scene camera sway.
+ns.FISH = {
+    swayPeriod = 30, -- once left, right and back
+    swayRamp = 6,    -- eased in from still over this long
 }
 
 -- The Camera options, in the order the options page and the camera controls show them. `text`

@@ -558,6 +558,7 @@ local function soundWrites()
 end
 
 wait(3) -- the volume fade back from AFK mode lands first
+load(false) -- a fresh login: the blocked camera turn above is forgotten
 eq(EzCinematicDB.fishScene, false, "Fishing scene is off by default")
 cast()
 check(not on(), "off: a cast changes nothing")
@@ -565,7 +566,9 @@ stopFishing("idle")
 
 SlashCmdList.EZCINEMATIC("fish on")
 eq(EzCinematicDB.fishScene, true, "/cine fish on")
+local function off(a, b) return ((a - b + 180) % 360) - 180 end -- signed degrees from b to a
 local sound = soundWrites()
+local framed = yaw
 cast()
 check(on(), "a cast starts the scene")
 check(not uiShown, "interface hidden while fishing")
@@ -574,11 +577,20 @@ eq(EzCinematicDB.keepSound, true, "volumes left to EzFishing")
 check(not catcher():IsShown(), "no key catcher: the Cast/Hook key is yours")
 check(fishCard():IsShown(), "fishing card shown")
 eq(fishCard().info.text, "No catch yet", "card before a catch")
-wait(5)
-local turnedBefore = yaw
+wait(0.5)
+check(math.abs(off(yaw, framed)) < 0.2, "the sway starts from still: " .. off(yaw, framed))
+local swayMax, swayMin = 0, 0
+for _ = 1, 60 do
+    wait(0.5)
+    local d = off(yaw, framed)
+    swayMax, swayMin = math.max(swayMax, d), math.min(swayMin, d)
+end
+check(swayMax > 10 and swayMin < -10, "the camera sways both ways: " .. swayMin .. " to " .. swayMax)
+check(swayMax <= EzCinematicDB.fishSway + 1e-6 and swayMin >= -EzCinematicDB.fishSway - 1e-6,
+    "the sway stays within its swing (no full turn)")
+check(EzCinematicDB.fishYaw ~= nil, "sway saved for a /reload")
 cast()
 check(on(), "a recast keeps it on")
-check(near(yaw, turnedBefore), "no camera turn while fishing")
 
 fishing.session = { casts = 2, catches = 3, escapes = 1, perHour = 41.6, last = "Raw Brilliant Smallfish" }
 tellFishing("stats")
@@ -593,6 +605,8 @@ check(not fishCard().detail.text:find("ran out", 1, true), "a new lure clears th
 
 fire("PLAYER_STARTED_MOVING")
 check(not on() and uiShown, "walking off ends it")
+check(near(yaw, framed), "the camera is back where you framed it: " .. off(yaw, framed))
+eq(EzCinematicDB.fishYaw, nil, "sway cleared")
 check(not fishCard():IsShown(), "card gone")
 cast()
 check(on(), "the next cast brings it back")
@@ -640,11 +654,15 @@ stopFishing("idle")
 SlashCmdList.EZCINEMATIC("fish on")
 
 -- /reload in the scene.
+framed = yaw
 cast()
+wait(10)
+check(not near(yaw, framed), "swayed before the reload")
 sound = soundWrites()
 load(true)
 fishing.active = false
 check(not on() and uiShown, "login restore after a /reload while fishing")
+check(near(yaw, framed), "sway put back after the reload: " .. off(yaw, framed))
 eq(EzCinematicDB.fishMode, nil, "fishMode cleared after the reload")
 eq(EzCinematicDB.keepSound, nil, "keepSound cleared after the reload")
 eq(soundWrites(), sound, "the reload restore writes no volume")
@@ -652,6 +670,24 @@ cast()
 check(on(), "fishing after the reload starts it")
 SlashCmdList.EZCINEMATIC("fish off")
 check(not on(), "/cine fish off ends it")
+stopFishing("idle")
+
+-- Sway off: the camera stays still.
+SlashCmdList.EZCINEMATIC("fish on")
+EzCinematicDB.fishSway = 0
+framed = yaw
+cast()
+wait(10)
+check(near(yaw, framed), "sway 0 keeps the camera still")
+stopFishing("idle")
+
+-- The game blocks FlipCameraYaw: no sway.
+EzCinematicDB.fishSway = 15
+fire("ADDON_ACTION_BLOCKED", "EzCinematic", "FlipCameraYaw()")
+framed = yaw
+cast()
+wait(10)
+check(on() and near(yaw, framed), "blocked camera turn: the scene stays, without the sway")
 stopFishing("idle")
 
 print(string.format("%d checks, %d failed", checks, failed))

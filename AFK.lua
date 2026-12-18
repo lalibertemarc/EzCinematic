@@ -359,6 +359,9 @@ function ns.StopAfk()
     if IsAway() ~= false then dismissed = true end
 end
 
+-- FlipCameraYaw works (not missing, not blocked by the game): the Fishing scene's sway uses it too.
+function ns.CanFlipCamera() return flipOK end
+
 function ns.AfkActive() return active == true end
 
 -- Starts A.delay seconds after you go away, if you still are and nothing stands in the way. A

@@ -2,8 +2,9 @@
 -- interface, names and nameplates step aside and the graphics go up, leaving you, the water and
 -- the bobber. It ends when EzFishing's fishing mode does (a while after your last cast, or the
 -- pole comes off), when you walk off, or when combat starts (Epic battle or not); the next cast
--- brings it back. Unlike AFK mode there's no key catcher and no camera turn: your Cast/Hook key,
--- double right-click and the camera stay yours. The volumes are EzFishing's (its splash mix) and
+-- brings it back. Unlike AFK mode there's no key catcher and no full turn: your Cast/Hook key and
+-- double right-click stay yours, and the camera only sways gently left and right of the view you
+-- framed (db.fishSway degrees), so the bobber stays in sight. The volumes are EzFishing's (its splash mix) and
 -- are never touched here. A small card at the bottom says where you fish and what you caught.
 -- Cinematic mode you turned on yourself is left alone.
 local _, ns = ...
@@ -14,6 +15,39 @@ local dismissed -- cinematic mode ended some other way (the key, Esc) while fish
 local lureOut   -- EzFishing said the lure ran out (until a lure is on again)
 
 local function API() return EzFishingAPI end
+
+---------------------------------------------------------------------------
+-- Camera sway: swing * sin over A.swayPeriod, eased in over A.swayRamp so it starts from still.
+-- FlipCameraYaw a little each frame, counted (`swayed`, db.fishYaw for a /reload), and turned back
+-- by exactly that when the scene ends. Nothing when the game won't let FlipCameraYaw run.
+---------------------------------------------------------------------------
+local F = ns.FISH
+local swayed, swayStart = 0, 0
+
+local function Sway()
+    local swing = tonumber(ns.db.fishSway) or 0
+    if swing <= 0 or not ns.CanFlipCamera() then return end
+    local t = GetTime() - swayStart
+    local ramp = math.min(t / F.swayRamp, 1)
+    ramp = ramp * ramp * (3 - 2 * ramp) -- smoothstep
+    local want = swing * ramp * math.sin(2 * math.pi * t / F.swayPeriod)
+    local step = want - swayed
+    if math.abs(step) < 1e-4 then return end
+    FlipCameraYaw(step)
+    swayed = want
+    ns.db.fishYaw = swayed
+end
+
+local function SwayBack(degrees)
+    degrees = tonumber(degrees) or 0
+    if math.abs(degrees) > 1e-4 and ns.CanFlipCamera() then FlipCameraYaw(-degrees) end
+end
+
+local function StopSway()
+    SwayBack(swayed)
+    swayed = 0
+    if ns.db then ns.db.fishYaw = nil end
+end
 
 ---------------------------------------------------------------------------
 -- Card (Card.lua): where, how many, the last catch and the lure.
@@ -51,6 +85,7 @@ end
 local driver = CreateFrame("Frame", nil, WorldFrame) -- keeps updating with the interface hidden
 local tick = 0
 local function OnUpdate(_, elapsed)
+    Sway()
     tick = tick - elapsed
     if tick > 0 then return end
     tick = 1
@@ -65,6 +100,7 @@ local function Cleanup()
     ns.db.fishMode = nil
     driver:SetScript("OnUpdate", nil)
     card:Close()
+    StopSway()
 end
 
 local function Start()
@@ -78,6 +114,8 @@ local function Start()
         card:Open()
     end
     tick = 1
+    swayed, swayStart = 0, GetTime()
+    db.fishYaw = nil
     driver:SetScript("OnUpdate", OnUpdate)
 end
 
@@ -151,11 +189,19 @@ end
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_STARTED_MOVING")
-events:SetScript("OnEvent", function(_, event)
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:SetScript("OnEvent", function(_, event, _, isReloadingUi)
     if event == "PLAYER_LOGIN" then
         -- EzFishing is an optional dependency: loaded by now if it's going to be.
         local api = API()
         if api and api.Register then api.Register(OnFishing) end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- A /reload in the scene: the camera keeps its sway through it; put it back. After a relog
+        -- the camera starts fresh.
+        local db = ns.db
+        if not db or active then return end
+        if db.fishYaw and isReloadingUi then SwayBack(db.fishYaw) end
+        db.fishYaw = nil
     elseif event == "PLAYER_STARTED_MOVING" then
         -- Walking off: the scene ends at once rather than when EzFishing's mode times out. Your
         -- next cast starts it again.

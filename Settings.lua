@@ -103,6 +103,12 @@ function ns.BuildSettings(db)
             "While you fish with EzFishing, cinematic mode turns on by itself: the interface, names and nameplates step aside and the graphics go up, leaving you, the water and the bobber. Your Cast/Hook key and double right-click work as usual, and EzFishing's own fishing sound stays as you set it there. It ends when you walk off, stop fishing, or combat starts; your next cast brings it back. Also /cine fish.")
         ns.fishSetting = fish
         fish:SetValueChangedCallback(function(_, value) ns.FishChanged(value) end)
+        Slider("fishSway", "Camera sway",
+            "The camera drifts slowly left and right of the view you framed, so the bobber stays in sight. Off keeps it still. When the scene ends the camera is put back exactly where you framed it.",
+            function(value)
+                if value <= 0 then return "Off" end
+                return string.format("%d°", value)
+            end)
         Check("fishCard", "Show your catch",
             "Where you're fishing, your catches this session, the last one and your lure's time left, softly at the bottom of the screen. It hides itself while a screenshot is taken.")
     end

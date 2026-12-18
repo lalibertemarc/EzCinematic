@@ -33,6 +33,7 @@ Turn on **AFK mode** (options page, or `/cine afk on`) and going AFK becomes a l
 Fish with **EzFishing** and turn on **Fishing scene** (options page, or `/cine fish on`): your cast hides the interface, names and nameplates and raises the graphics, leaving you, the water and the bobber.
 
 - Your **Cast/Hook key** and double right-click work as usual, and EzFishing's fishing sound stays as you set it there
+- **Camera sway:** the camera drifts slowly left and right of the view you framed (15° by default, Off keeps it still), and is back where you framed it when the scene ends
 - It ends when you walk off, stop fishing or combat starts; your next cast brings it back
 - **Show your catch:** a small card at the bottom shows where you're fishing, your catches, the last one and your lure's time left
 
