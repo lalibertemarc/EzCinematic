@@ -14,6 +14,8 @@ Core.lua
 ZoneText.lua
 Controls.lua
 Card.lua
+Motion.lua
 AFK.lua
 Fishing.lua
+Flight.lua
 Settings.lua

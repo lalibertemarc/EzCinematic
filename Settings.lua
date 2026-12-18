@@ -69,24 +69,6 @@ function ns.BuildSettings(db)
         "When you go AFK (/afk, or the game's own after a few idle minutes), cinematic mode turns on by itself: the interface and names step aside, the music comes forward and the camera turns slowly around your character, with your name, where you are and how long you've been away at the bottom of the screen. Any key, click or mouse wheel brings you back and clears AFK. Combat always ends it. If you already turned cinematic mode on yourself, it's left as it is. Also /cine afk, and /cine afk test to try it now.")
     ns.afkSetting = afk
     afk:SetValueChangedCallback(function(_, value) ns.AfkChanged(value) end)
-    Slider("afkTurn", "Camera turn",
-        "How long the camera takes to go once around you while you're away. Off keeps it still. Coming back puts it where it was.",
-        function(value)
-            if value <= 0 then return "Off" end
-            return string.format("%d s a turn", value)
-        end)
-    Slider("afkTilt", "Camera tilt",
-        "How far the camera slowly rises from your own view toward the horizon and the sky while it turns, then settles back. Always at the same gentle speed: a bigger tilt takes longer. It never looks further down than you left it. Off keeps it level. Coming back eases it back to where it was, within a degree or so. Close to the ground or a wall, the game can push the camera in as it dips.",
-        function(value)
-            if value <= 0 then return "Off" end
-            return string.format("%d°", value)
-        end)
-    Slider("afkZoom", "Camera zoom",
-        "How far the camera slowly eases in toward you, then back out. Always at the same gentle speed: a bigger zoom takes longer. Off keeps your zoom. Coming back puts your zoom back as it was.",
-        function(value)
-            if value <= 0 then return "Off" end
-            return string.format("%d%%", value)
-        end)
     Check("afkCard", "Show who's away",
         "Your name, level, race, class and guild, where you are, how long you've been away and the time, softly at the bottom of the screen. It hides itself while a screenshot is taken.")
     Check("afkSkipInstance", "Not in dungeons or raids",
@@ -95,6 +77,34 @@ function ns.BuildSettings(db)
         "AFK mode doesn't start while you're in a party or raid: you stay a plain AFK.")
     Check("afkSkipResting", "Not in inns or cities",
         "AFK mode doesn't start while you're resting (an inn or a city): you stay a plain AFK there.")
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Flight scene"))
+    local _, flight = Check("flight", "Flight scene",
+        "On a flight path, cinematic mode turns on by itself: the interface and names step aside, the sound fades to your cinematic mix and the camera moves slowly around you, as in AFK mode (the camera settings below). Landing brings everything back; your cinematic key or Esc leaves sooner, and then it stays off until you land. Combat ends it too. Also /cine flight.")
+    ns.flightSetting = flight
+    flight:SetValueChangedCallback(function(_, value) ns.FlightChanged(value) end)
+    Check("flightCard", "Show where you're flying",
+        "Where you're flying and the time left, softly at the bottom of the screen. Each route's time is learned the first time you fly it: until then it shows how long you've been in the air.")
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Camera in AFK mode and on flights"))
+    Slider("afkTurn", "Camera turn",
+        "In AFK mode and on flights: how long the camera takes to go once around you. Off keeps it still. At the end it's put back where it was.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d s a turn", value)
+        end)
+    Slider("afkTilt", "Camera tilt",
+        "How far the camera slowly rises from your own view toward the horizon and the sky while it turns, then settles back. Always at the same gentle speed: a bigger tilt takes longer. It never looks further down than you left it. Off keeps it level. At the end it eases back to where it was, within a degree or so. Close to the ground or a wall, the game can push the camera in as it dips.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d°", value)
+        end)
+    Slider("afkZoom", "Camera zoom",
+        "How far the camera slowly eases in toward you, then back out. Always at the same gentle speed: a bigger zoom takes longer. Off keeps your zoom. At the end your zoom is put back as it was.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d%%", value)
+        end)
 
     -- EzFishing is an optional dependency, so it has loaded by now if it's going to.
     if EzFishingAPI then

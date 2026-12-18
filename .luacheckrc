@@ -32,4 +32,5 @@ read_globals = {
     "FlipCameraYaw", "MoveViewLeftStart", "MoveViewLeftStop", "GetCurrentKeyBoardFocus",
     "MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop",
     "GetCameraZoom", "CameraZoomIn", "CameraZoomOut",
+    "UnitOnTaxi", "TakeTaxiNode", "hooksecurefunc", "TaxiNodeName", "TaxiNodeGetType", "NumTaxiNodes",
 }

@@ -170,6 +170,22 @@ _G.C_ChatInfo = {
 }
 _G.UnitExists = function() return false end
 _G.UnitName = function() return "Grim", "Hollowell" end
+-- Flight paths: a flight master's window with two nodes, and being on the taxi.
+local onTaxi = false
+local NODES = { { "Southshore, Hillsbrad", "CURRENT" }, { "Ironforge, Dun Morogh", "REACHABLE" } }
+_G.UnitOnTaxi = function() return onTaxi end
+_G.NumTaxiNodes = function() return #NODES end
+_G.TaxiNodeName = function(i) return NODES[i] and NODES[i][1] end
+_G.TaxiNodeGetType = function(i) return NODES[i] and NODES[i][2] end
+_G.TakeTaxiNode = function() end
+_G.hooksecurefunc = function(name, fn)
+    local old = _G[name]
+    _G[name] = function(...)
+        local a, b, c = old(...)
+        fn(...)
+        return a, b, c
+    end
+end
 _G.UnitLevel = function() return 42 end
 _G.UnitRace = function() return "Undead", "Scourge" end
 _G.UnitClass = function() return "Warlock", "WARLOCK" end
@@ -219,7 +235,7 @@ local function stopFishing(reason)
     tellFishing("stop", reason)
 end
 
-local FILES = { "Data.lua", "Core.lua", "ZoneText.lua", "Controls.lua", "Card.lua", "AFK.lua", "Fishing.lua",
+local FILES = { "Data.lua", "Core.lua", "ZoneText.lua", "Controls.lua", "Card.lua", "Motion.lua", "AFK.lua", "Fishing.lua", "Flight.lua",
     "Settings.lua" }
 local ns
 -- Loads the addon as the game would at login or after a /reload (saved variables kept).
@@ -284,7 +300,7 @@ local startYaw = yaw
 wait(9)
 check(yaw > 1, "camera turns")
 check(math.abs(yaw - startYaw - 9 * 360 / 90) < 0.5, "turns at the set speed: " .. (yaw - startYaw))
-check(near(EzCinematicDB.afkYaw, yaw), "turn saved for a /reload")
+check(near(EzCinematicDB.camYaw, yaw), "turn saved for a /reload")
 check(_G.EzCinematicAfkCard.alpha and card().alpha > 0.8, "card faded in")
 check(math.abs(pitch) > 1, "camera tilts: " .. pitch)
 check(math.abs(pitch) <= EzCinematicDB.afkTilt + 0.5, "tilt stays within the swing: " .. pitch)
@@ -330,7 +346,7 @@ eq(pitchRate, 0, "tilt stopped")
 eq(sent[#sent], "AFK", "AFK cleared from the press")
 check(not afk, "no longer AFK")
 eq(EzCinematicDB.afkMode, nil, "afkMode cleared")
-eq(EzCinematicDB.afkYaw, nil, "saved turn cleared")
+eq(EzCinematicDB.camYaw, nil, "saved turn cleared")
 eq(cvars.nameplateShowEnemies, "1", "nameplates back")
 fire("PLAYER_FLAGS_CHANGED", "player") -- the flag change the AFK send brings
 
@@ -476,7 +492,7 @@ check(math.abs(camZoom - 15) < 1e-6, "zoom back after the reload: " .. camZoom)
 check(not on(), "login restore after a /reload")
 check(uiShown, "interface back after the reload")
 check(near(yaw, 0), "camera turned back after the reload: " .. yaw)
-eq(EzCinematicDB.afkYaw, nil, "saved turn cleared after the reload")
+eq(EzCinematicDB.camYaw, nil, "saved turn cleared after the reload")
 eq(EzCinematicDB.afkMode, nil, "afkMode cleared after the reload")
 fire("PLAYER_FLAGS_CHANGED", "player")
 wait(3)
@@ -492,7 +508,7 @@ local turnedTo = yaw
 load(false)
 check(near(yaw, turnedTo), "no turn back after a relog")
 pitch, pitchRate, camZoom = 0, 0, 15 -- a fresh camera after a relog
-eq(EzCinematicDB.afkYaw, nil, "saved turn cleared after a relog")
+eq(EzCinematicDB.camYaw, nil, "saved turn cleared after a relog")
 comeBack()
 
 ---------------------------------------------------------------------------
@@ -766,6 +782,113 @@ cast()
 wait(10)
 check(on() and near(yaw, framed), "blocked camera turn: the scene stays, without the sway")
 stopFishing("idle")
+
+---------------------------------------------------------------------------
+-- Flight scene
+---------------------------------------------------------------------------
+load(false) -- a fresh login: the blocked camera turn above is forgotten
+EzCinematicDB.fishScene = false
+local function flightCard() return _G.EzCinematicFlightCard end
+local ROUTE = "Southshore, Hillsbrad>Ironforge, Dun Morogh"
+local function takeOff()
+    TakeTaxiNode(2)
+    onTaxi = true
+    fire("PLAYER_CONTROL_LOST")
+    wait(0.3)
+end
+local function land()
+    onTaxi = false
+    fire("PLAYER_CONTROL_GAINED")
+end
+
+eq(EzCinematicDB.flight, false, "Flight scene is off by default")
+takeOff()
+check(not on(), "off: a flight changes nothing")
+wait(40)
+land()
+eq(EzCinematicDB.flightTimes and EzCinematicDB.flightTimes[ROUTE], 40, "a route's time is learned even with the scene off")
+EzCinematicDB.flightTimes = nil
+
+SlashCmdList.EZCINEMATIC("flight on")
+eq(EzCinematicDB.flight, true, "/cine flight on")
+yaw, pitch, camZoom = 0, 0, 15
+sound = soundWrites()
+takeOff()
+check(on(), "a flight starts the scene")
+check(not uiShown, "interface hidden in flight")
+eq(EzCinematicDB.flightMode, true, "flightMode saved")
+eq(EzCinematicDB.keepSound, nil, "cinematic sound mix in flight")
+check(not catcher():IsShown(), "no key catcher in flight")
+check(flightCard():IsShown(), "flight card shown")
+eq(flightCard().title.text, "Ironforge", "card: where to")
+check(flightCard().info.text:find("Flying from Southshore", 1, true), "card: where from")
+check(flightCard().info.text:find("in the air 0:00", 1, true), "card: first flight counts up: " .. flightCard().info.text)
+wait(20)
+check(not near(yaw, 0), "the camera turns in flight")
+check(pitch < -1 and camZoom < 15, "and tilts and zooms")
+check(flightCard().info.text:find("in the air 0:[12]%d"), "card counts up: " .. flightCard().info.text)
+wait(75)
+land()
+check(not on() and uiShown, "landing ends it")
+check(near(yaw, 0) and math.abs(camZoom - 15) < 1e-6, "camera back after landing")
+check(not flightCard():IsShown(), "flight card gone")
+eq(EzCinematicDB.flightTimes[ROUTE], 95, "the route's time is learned")
+check(soundWrites() > sound, "the sound mix faded in and back")
+wait(3)
+
+-- The same route again: a countdown.
+takeOff()
+wait(10)
+check(flightCard().info.text:find("1:25 left", 1, true), "known route counts down: " .. flightCard().info.text)
+
+-- A /reload in the air: back on after it, same route and start.
+load(true)
+check(not on(), "the login restore ends it")
+wait(1.5)
+check(on(), "still flying after the reload: the scene starts again")
+check(flightCard().info.text:find("1:2", 1, true), "same route and start after the reload: " .. flightCard().info.text)
+
+-- Landing seen without PLAYER_CONTROL_GAINED.
+onTaxi = false
+wait(1.1)
+check(not on(), "no longer on the taxi ends it")
+wait(3)
+
+-- Left by hand: stays off until landing.
+takeOff()
+EzCinematic_Toggle()
+check(not on(), "left by hand in flight")
+fire("PLAYER_CONTROL_LOST")
+wait(1)
+check(not on(), "no comeback during that flight")
+land()
+takeOff()
+check(on(), "the next flight starts it again")
+
+-- Combat, even with Epic battle.
+EzCinematicDB.epicBattle = true
+fire("PLAYER_REGEN_DISABLED")
+check(not on(), "combat ends the Flight scene")
+EzCinematicDB.epicBattle = false
+land()
+
+-- Cinematic mode by hand: left alone.
+EzCinematic_Toggle()
+takeOff()
+eq(EzCinematicDB.flightMode, nil, "hand-made cinematic mode isn't taken over")
+land()
+check(on(), "landing leaves hand-made cinematic mode on")
+EzCinematic_Toggle()
+
+-- A flight with no route picked (a quest flight): no card title, still the scene.
+onTaxi = true
+fire("PLAYER_CONTROL_LOST")
+wait(0.3)
+check(on(), "a flight without a picked route starts it too")
+eq(flightCard().title.text, "In flight", "card without a route")
+SlashCmdList.EZCINEMATIC("flight off")
+check(not on(), "/cine flight off ends it")
+land()
 
 print(string.format("%d checks, %d failed", checks, failed))
 if failed > 0 then os.exit(1) end

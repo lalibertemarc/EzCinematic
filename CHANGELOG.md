@@ -17,6 +17,9 @@
   - **Camera sway:** the camera drifts slowly left and right of the view you framed, so the bobber stays in sight (15° by default, up to 45°, Off keeps it still). It always moves at the same gentle speed: a wider sway just takes longer to go across. When the scene ends it's back exactly where you framed it.
   - It ends when you walk off, when you stop fishing, or when combat starts (even with Epic battle on); your next cast brings it back. Pressed your cinematic key or Esc to leave? It stays off until you're done fishing.
   - **Show your catch:** a small card at the bottom of the screen shows where you're fishing, your catches this session, the last one and your lure's time left, and says when the lure runs out. It hides itself while a screenshot is taken.
+- New **Flight scene** (off by default: turn it on under **Flight scene** on the options page, or type `/cine flight on`). Take a flight path and cinematic mode turns on by itself: the interface and names step aside, the sound fades to your cinematic mix, and the camera moves slowly around you just as in AFK mode (the same **Camera turn**, **tilt** and **zoom** settings). Landing brings everything back, camera included.
+  - **Show where you're flying:** a small card at the bottom shows where you're flying to and from, and the time left. Each route's time is learned the first time you fly it; until then it shows how long you've been in the air.
+  - Your cinematic key or Esc leaves sooner; it then stays off until you land. Combat ends it too, even with Epic battle on. A `/reload` in the air picks the flight back up.
 - Turning cinematic mode on yourself while EzFishing's fishing sound is on now leaves the volumes to EzFishing. Before, your normal volumes could be lost when both ended.
 
 ## v1.8.0

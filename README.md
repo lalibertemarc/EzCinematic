@@ -28,6 +28,13 @@ Turn on **AFK mode** (options page, or `/cine afk on`) and going AFK becomes a l
 - If you turned cinematic mode on yourself, AFK mode leaves it alone
 - `/cine afk test` tries it without going AFK
 
+## Flight scene
+
+Turn on **Flight scene** (options page, or `/cine flight on`) and every flight path becomes a short film: cinematic mode turns on as you take off, the sound fades to your cinematic mix and the camera moves slowly around you, as in AFK mode. Landing brings everything back.
+
+- **Show where you're flying:** a small card shows where you're flying to and the time left (learned the first time you fly each route)
+- Your cinematic key or Esc leaves sooner, and it stays off until you land
+
 ## Fishing scene (with EzFishing)
 
 Fish with **EzFishing** and turn on **Fishing scene** (options page, or `/cine fish on`): your cast hides the interface, names and nameplates and raises the graphics, leaving you, the water and the bobber.
@@ -67,6 +74,7 @@ Tips:
 - **Show place names:** on by default; turn it off for no place names at all (also `/cine zone on|off`). They fade out after about 6 seconds, so wait a moment before a screenshot if you just arrived
 - **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. Tick **Try the camera now** (or `/cine camera`) to see them while you move the sliders. To tune them for each shot without leaving cinematic mode, bind a key to **Camera controls** (Key Bindings > EzCinematic) or type `/cine adjust`: Up/Down pick an option, Left/Right change it (hold to keep going), Backspace turns it off, Esc or the X closes the panel. With your interface shown, the same key opens it with the camera preview on. It fades out a few seconds after your last change and never shows in your screenshots. While one is used, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings: the first time, the game asks you to accept them (click Accept)
 - **AFK mode:** off by default; cinematic mode while you're away (also `/cine afk on|off`). **Camera turn** sets how long the camera takes to go once around you (90 seconds by default, Off keeps it still), **Camera tilt** how far it rises toward the sky (12° by default), **Camera zoom** how far it eases in toward you (30% by default), **Show who's away** turns the card off, and **Not in dungeons or raids**, **Not in a group** and **Not in inns or cities** keep a plain AFK there
+- **Flight scene:** off by default; cinematic mode on flight paths (also `/cine flight on|off`). **Show where you're flying** turns its card off. **Camera turn**, **Camera tilt** and **Camera zoom** set how the camera moves in AFK mode and on flights
 - **Fishing scene** (with EzFishing installed): off by default; cinematic mode while you fish (also `/cine fish on|off`). **Show your catch** turns its card off
 - **Epic battle:** off by default; turn it on to stay in cinematic mode when combat starts, for fight footage and battle screenshots (also `/cine epic on|off`)
 - **Change volumes:** on by default; turn it off to keep your own volumes in cinematic mode

@@ -421,6 +421,7 @@ local function Restore()
     -- Last: whatever happens there, the interface is back.
     ns.StopAfk()
     ns.StopFishScene()
+    ns.StopFlightScene()
 end
 
 local function Exit()
@@ -440,7 +441,7 @@ function EzCinematic_Toggle()
     if db.saved then Exit() else Enter() end
 end
 
--- For AFK mode (AFK.lua) and the Fishing scene (Fishing.lua): true once cinematic mode is on.
+-- For AFK mode (AFK.lua) and the Fishing and Flight scenes: true once cinematic mode is on.
 function ns.EnterCinematic(keepSound)
     if not db or db.saved or pendingExit then return false end
     Enter(true, keepSound)
@@ -513,13 +514,15 @@ SlashCmdList.EZCINEMATIC = function(msg)
         ns.AfkCommand(cmd)
     elseif cmd:match("^fish") then
         ns.FishCommand(cmd)
+    elseif cmd:match("^flight") then
+        ns.FlightCommand(cmd)
     elseif cmd:match("^mute") then
         if not Switch(cmd, "mute", "muteMusic") then return end
         Print(db.muteMusic and "Music muted in cinematic mode." or "Music plays in cinematic mode.")
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine afk [on|off|test] - cinematic mode while you're away, /cine fish [on|off] - cinematic mode while you fish (EzFishing), /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine afk [on|off|test] - cinematic mode while you're away, /cine fish [on|off] - cinematic mode while you fish (EzFishing), /cine flight [on|off] - cinematic mode on flight paths, /cine config - options")
     end
 end
 
@@ -562,9 +565,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- now; waiting for the fight to end would leave you fighting blind. Epic battle keeps it
         -- on for filming fights: leaving then waits for combat to end.
         -- The camera controls' keys are override bindings, also locked in combat. AFK mode and the
-        -- Fishing scene always end: you're needed back, Epic battle or not.
+        -- Fishing and Flight scenes always end: you're needed back, Epic battle or not.
         ns.CloseControls()
-        if db and db.saved and not pendingExit and (not db.epicBattle or db.afkMode or db.fishMode) then
+        if db and db.saved and not pendingExit and (not db.epicBattle or db.afkMode or db.fishMode or db.flightMode) then
             Print("Combat started, leaving cinematic mode.")
             Exit()
         end

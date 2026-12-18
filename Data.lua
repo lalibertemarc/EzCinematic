@@ -143,6 +143,8 @@ ns.DEFAULTS = {
     fishScene = false,       -- off until you turn it on
     fishCard = true,         -- where you fish and what you caught, at the bottom of the screen
     fishSway = 15,           -- degrees the camera drifts left and right of your framing (0 = still)
+    flight = false,          -- Flight scene: cinematic mode on flight paths; off until you turn it on
+    flightCard = true,       -- where you're flying and the time left, at the bottom of the screen
 }
 
 -- Slider ranges (min, max, step). Maxima are values the client is known to accept.
@@ -199,15 +201,28 @@ ns.CARD = {
 -- AFK mode (AFK.lua). Times in seconds.
 ns.AFK = {
     delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
+    -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
+    ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+        LMETA = true, RMETA = true },
+}
+
+-- Flight scene (Flight.lua).
+ns.FLIGHT = {
+    startTries = 15,  -- after control goes, look this many times for being on a flight path...
+    startGap = 0.2,   -- ...this often
+    routeWait = 30,   -- a route picked at a flight master this recently is this flight's
+    minTime = 10,     -- seconds: a shorter flight (a mistake, a quick hop) teaches no time
+    resumeDelay = 1,  -- after a /reload in the air, start again this long after entering the world
+}
+
+-- The camera movement of AFK mode and the Flight scene (Motion.lua).
+ns.MOTION = {
     tiltSpeed = 0.94, -- degrees a second at the middle of a tilt, whatever its size (12° = 40 s up and back)
     tiltPull = 0.5,   -- how hard the tilt is pulled back onto its path (a share a second)
     tiltChange = 0.1, -- the game is told a new tilt speed once it's off by this share of the top speed
     tiltBack = 0.8,  -- coming back, the tilt eases back over this long
     zoomSpeed = 1.57, -- percent of your distance a second at the middle of a zoom, whatever its size (30% = 60 s)
     zoomMin = 2,     -- yards: closer than this (first person), no zoom
-    -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
-    ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
-        LMETA = true, RMETA = true },
 }
 
 -- Fishing scene camera sway.
