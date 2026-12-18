@@ -1,6 +1,6 @@
 # EzCinematic
 
-## Unreleased
+## v1.9.0
 
 - New **AFK mode** (off by default: turn it on under **AFK mode** on the options page, or type `/cine afk on`). When you go AFK, with `/afk` or after the game's idle timer, cinematic mode turns on by itself: the interface and names step aside, the music comes forward and the camera turns slowly around your character. A small card at the bottom of the screen shows your name, level, race, class and guild, where you are, how long you've been away and the time.
   - **Coming back:** press any key, click or turn the mouse wheel. Everything comes back exactly as you had it, your AFK is cleared, and the camera is back where you left it. That first press only wakes you, so W won't walk you off. Alt (for Alt+Tab) and your screenshot key don't wake you, so you can take screenshots while away; the card hides itself for the shot.
