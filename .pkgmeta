@@ -10,3 +10,4 @@ ignore:
   - media
   - .githooks
   - tests
+  - CLAUDE.md
