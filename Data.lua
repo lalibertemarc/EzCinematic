@@ -133,6 +133,8 @@ ns.DEFAULTS = {
     -- AFK mode (AFK.lua): cinematic mode while you're away, the camera slowly turning around you.
     afk = false,             -- off until you turn it on
     afkTurn = 90,            -- seconds for the camera to go once around you (0 = it stays still)
+    afkTilt = 8,             -- degrees the camera looks up and down (0 = level)
+    afkZoom = 30,            -- percent the camera eases in toward you and back (0 = stays)
     afkCard = true,          -- your name, place and time away at the bottom of the screen
     afkSkipInstance = false, -- don't start in a dungeon, raid, battleground or arena
     afkSkipGroup = false,    -- don't start in a party or raid
@@ -152,6 +154,8 @@ ns.SLIDERS = {
     cameraSide = { -3, 3, 0.25 },
     cameraTilt = { 0, 1, 0.05 },
     afkTurn = { 0, 180, 10 },
+    afkTilt = { 0, 20, 2 },
+    afkZoom = { 0, 60, 5 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
 
@@ -193,6 +197,11 @@ ns.CARD = {
 -- AFK mode (AFK.lua). Times in seconds.
 ns.AFK = {
     delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
+    tiltPeriod = 40, -- once up and down
+    tiltStep = 0.25, -- the tilt's speed is set this often
+    tiltBack = 0.8,  -- coming back, the tilt eases back over this long
+    zoomPeriod = 60, -- once in and back out
+    zoomMin = 2,     -- yards: closer than this (first person), no zoom
     -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
     ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
         LMETA = true, RMETA = true },

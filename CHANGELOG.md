@@ -6,7 +6,9 @@
   - **Coming back:** press any key, click or turn the mouse wheel. Everything comes back exactly as you had it, your AFK is cleared, and the camera is back where you left it. That first press only wakes you, so W won't walk you off. Alt (for Alt+Tab) and your screenshot key don't wake you, so you can take screenshots while away; the card hides itself for the shot.
   - **Combat** always ends AFK mode, even with Epic battle on.
   - If you already turned cinematic mode on yourself, AFK mode leaves it alone, and coming back doesn't turn it off.
-  - **Camera turn:** how long the camera takes to go once around you (90 seconds by default, Off keeps it still). **Show who's away** turns the card off.
+  - **Camera turn:** how long the camera takes to go once around you (90 seconds by default, Off keeps it still).
+  - **Camera tilt:** while it turns, the camera slowly looks up toward the sky and down toward the ground (8° by default, up to 20°, Off keeps it level). **Camera zoom:** it also eases in toward you and back out (30% by default, Off keeps your zoom). Coming back puts your zoom back exactly and eases the tilt back to where it was.
+  - **Show who's away** turns the card off.
   - Want it only some of the time? Tick **Not in dungeons or raids**, **Not in a group** or **Not in inns or cities**, and you stay a plain AFK there.
   - Type `/cine afk test` to try it without going AFK.
   - Your target can't be cleared for you while you're away, so its name stays on screen.

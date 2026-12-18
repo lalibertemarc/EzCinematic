@@ -99,7 +99,7 @@ local cvars = {
     Sound_SFXVolume = "1", Sound_EnableSFX = "1", Sound_AmbienceVolume = "0.6", Sound_EnableAmbience = "1",
     Sound_DialogVolume = "1", Sound_EnableDialog = "1",
     nameplateShowEnemies = "1", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1",
-    weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180",
+    weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180", cameraPitchMoveSpeed = "90",
 }
 local writes = {} -- CVar name -> times written
 _G.C_CVar = {
@@ -112,6 +112,7 @@ _G.C_CVar = {
 }
 
 local now = 1000
+local pitch, pitchRate, camZoom
 local timers = {}
 _G.GetTime = function() return now end
 _G.C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end }
@@ -121,9 +122,10 @@ local function wait(seconds)
     local target = now + seconds
     while now < target - 1e-9 do
         now = now + step
+        pitch = pitch + pitchRate * step -- the camera moves at the speed it was given
         local due = {}
         for i = #timers, 1, -1 do
-            if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+            if timers[i].at <= now + 1e-9 then due[#due + 1] = table.remove(timers, i) end
         end
         for i = #due, 1, -1 do due[i].fn() end
         for _, f in ipairs(frames) do
@@ -146,6 +148,15 @@ _G.IsInGroup = function() return group end
 _G.IsResting = function() return resting end
 _G.SetUIVisibility = function(on) uiShown = on end
 _G.FlipCameraYaw = function(d) yaw = (yaw + d) % 360 end
+-- Tilt (degrees, + = up) and zoom (yards) as the engine would move them.
+pitch, pitchRate, camZoom = 0, 0, 15
+_G.MoveViewUpStart = function(speed) pitchRate = speed * 90 end
+_G.MoveViewUpStop = function() if pitchRate > 0 then pitchRate = 0 end end
+_G.MoveViewDownStart = function(speed) pitchRate = -speed * 90 end
+_G.MoveViewDownStop = function() if pitchRate < 0 then pitchRate = 0 end end
+_G.GetCameraZoom = function() return camZoom end
+_G.CameraZoomIn = function(yards) camZoom = camZoom - yards end
+_G.CameraZoomOut = function(yards) camZoom = camZoom + yards end
 _G.MoveViewLeftStart = Noop
 _G.MoveViewLeftStop = Noop
 _G.C_ChatInfo = {
@@ -273,6 +284,17 @@ check(yaw > 1, "camera turns")
 check(math.abs(yaw - startYaw - 9 * 360 / 90) < 0.5, "turns at the set speed: " .. (yaw - startYaw))
 check(near(EzCinematicDB.afkYaw, yaw), "turn saved for a /reload")
 check(_G.EzCinematicAfkCard.alpha and card().alpha > 0.8, "card faded in")
+check(math.abs(pitch) > 1, "camera tilts: " .. pitch)
+check(math.abs(pitch) <= EzCinematicDB.afkTilt + 0.5, "tilt stays within the swing: " .. pitch)
+check(camZoom < 15 - 1, "camera zooms in: " .. camZoom)
+check(camZoom >= 15 * (1 - EzCinematicDB.afkZoom / 100) - 1e-6, "zoom stays within its share: " .. camZoom)
+local maxTilt = 0
+for _ = 1, 40 do
+    wait(1)
+    maxTilt = math.max(maxTilt, math.abs(pitch))
+end
+check(maxTilt > EzCinematicDB.afkTilt - 1, "tilt reaches its swing: " .. maxTilt)
+check(maxTilt <= EzCinematicDB.afkTilt + 0.5, "tilt never passes its swing: " .. maxTilt)
 
 key("LALT")
 check(on(), "a modifier alone doesn't wake you")
@@ -294,6 +316,10 @@ check(uiShown, "interface back")
 check(not catcher():IsShown(), "catcher gone")
 check(not card():IsShown(), "card gone")
 check(near(yaw, 0), "camera turned back: " .. yaw)
+check(math.abs(camZoom - 15) < 1e-6, "zoom back exactly: " .. camZoom)
+wait(1)
+check(math.abs(pitch) < 0.5, "tilt eased back: " .. pitch)
+eq(pitchRate, 0, "tilt stopped")
 eq(sent[#sent], "AFK", "AFK cleared from the press")
 check(not afk, "no longer AFK")
 eq(EzCinematicDB.afkMode, nil, "afkMode cleared")
@@ -432,9 +458,14 @@ check(on(), "the next AFK starts it")
 ---------------------------------------------------------------------------
 -- /reload while away
 ---------------------------------------------------------------------------
-wait(5)
+wait(12)
 check(not near(yaw, 0), "camera turned before the reload")
+check(math.abs(pitch) > 1 and camZoom < 14, "tilted and zoomed before the reload")
 load(true)
+wait(1)
+check(math.abs(pitch) < 0.5, "tilt eased back after the reload: " .. pitch)
+eq(pitchRate, 0, "tilt stopped after the reload")
+check(math.abs(camZoom - 15) < 1e-6, "zoom back after the reload: " .. camZoom)
 check(not on(), "login restore after a /reload")
 check(uiShown, "interface back after the reload")
 check(near(yaw, 0), "camera turned back after the reload: " .. yaw)
@@ -453,6 +484,7 @@ wait(5)
 local turnedTo = yaw
 load(false)
 check(near(yaw, turnedTo), "no turn back after a relog")
+pitch, pitchRate, camZoom = 0, 0, 15 -- a fresh camera after a relog
 eq(EzCinematicDB.afkYaw, nil, "saved turn cleared after a relog")
 comeBack()
 
@@ -466,14 +498,26 @@ check(not on(), "/cine afk off ends it")
 comeBack()
 SlashCmdList.EZCINEMATIC("afk on")
 
-EzCinematicDB.afkTurn = 0
-yaw = 0
+wait(1) -- the last tilt back settles
+EzCinematicDB.afkTurn, EzCinematicDB.afkTilt, EzCinematicDB.afkZoom = 0, 0, 0
+yaw, pitch, camZoom = 0, 0, 15
 goAway()
 wait(3)
 wait(5)
 check(near(yaw, 0), "turn 0 keeps the camera still")
+check(math.abs(pitch) < 1e-6, "tilt 0 keeps it level")
+check(math.abs(camZoom - 15) < 1e-6, "zoom 0 keeps your zoom")
 comeBack()
-EzCinematicDB.afkTurn = 90
+EzCinematicDB.afkTurn, EzCinematicDB.afkTilt, EzCinematicDB.afkZoom = 90, 8, 30
+
+-- First person: nothing to zoom in on.
+camZoom = 0
+goAway()
+wait(10)
+eq(camZoom, 0, "no zoom in first person")
+comeBack()
+camZoom = 15
+wait(1)
 
 SlashCmdList.EZCINEMATIC("afk test")
 check(on() and catcher():IsShown(), "/cine afk test starts it")

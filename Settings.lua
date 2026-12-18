@@ -75,6 +75,18 @@ function ns.BuildSettings(db)
             if value <= 0 then return "Off" end
             return string.format("%d s a turn", value)
         end)
+    Slider("afkTilt", "Camera tilt",
+        "How far the camera slowly looks up toward the sky and down toward the ground while it turns. Off keeps it level. Coming back eases it back to where it was, within a degree or so.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d°", value)
+        end)
+    Slider("afkZoom", "Camera zoom",
+        "How far the camera slowly eases in toward you, then back out. Off keeps your zoom. Coming back puts your zoom back as it was.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d%%", value)
+        end)
     Check("afkCard", "Show who's away",
         "Your name, level, race, class and guild, where you are, how long you've been away and the time, softly at the bottom of the screen. It hides itself while a screenshot is taken.")
     Check("afkSkipInstance", "Not in dungeons or raids",

@@ -30,4 +30,6 @@ read_globals = {
     "IsInInstance", "IsInGroup", "IsResting", "UnitName", "UnitLevel", "UnitRace", "UnitClass",
     "RAID_CLASS_COLORS", "GetGuildInfo", "date", "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown",
     "FlipCameraYaw", "MoveViewLeftStart", "MoveViewLeftStop", "GetCurrentKeyBoardFocus",
+    "MoveViewUpStart", "MoveViewUpStop", "MoveViewDownStart", "MoveViewDownStop",
+    "GetCameraZoom", "CameraZoomIn", "CameraZoomOut",
 }

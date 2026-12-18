@@ -130,6 +130,104 @@ local function StopTurning()
 end
 
 ---------------------------------------------------------------------------
+-- Tilt and zoom
+---------------------------------------------------------------------------
+-- Tilt: the camera looks slowly up and down, db.afkTilt degrees each way, once every A.tiltPeriod.
+-- FlipCameraYaw has no tilting twin, so MoveViewUpStart/DownStart run at a speed (a share of
+-- cameraPitchMoveSpeed, degrees a second) set every A.tiltStep toward that wave, and the tilt is
+-- counted from the speeds given (`tilted`). Coming back runs it the other way for A.tiltBack s:
+-- back within a degree or so (frame timing; the game's tilt limit can stop it early, which is why
+-- the swing stays small). Zoom: the camera eases in by db.afkZoom percent and back out, once every
+-- A.zoomPeriod (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming back zooms out
+-- by exactly what went in.
+local tilted, tiltDir, tiltSpeed, tiltWait = 0, 0, 0, 0
+local backToken          -- the running tilt back's token
+local zoomFrom, zoomed   -- zoom distance at the start (nil = no zoom), yards zoomed in so far
+
+local function PitchSpeed()
+    local full = tonumber(GetCVar("cameraPitchMoveSpeed")) or 90
+    return full > 0 and full or 90
+end
+
+-- dir 1 = up, -1 = down, 0 = still; speed = share of PitchSpeed().
+local function Pitch(dir, speed)
+    if not MoveViewUpStart then return end
+    if tiltDir == 1 and dir ~= 1 then MoveViewUpStop() end
+    if tiltDir == -1 and dir ~= -1 then MoveViewDownStop() end
+    if dir == 1 then
+        MoveViewUpStart(speed)
+    elseif dir == -1 then
+        MoveViewDownStart(speed)
+    end
+    tiltDir, tiltSpeed = dir, dir ~= 0 and speed or 0
+end
+
+local function Tilt(t, elapsed)
+    local db = ns.db
+    tilted = tilted + tiltDir * tiltSpeed * PitchSpeed() * elapsed
+    db.afkPitch = tilted -- for a /reload while away
+    tiltWait = tiltWait - elapsed
+    if tiltWait > 0 then return end
+    tiltWait = A.tiltStep
+    local swing = tonumber(db.afkTilt) or 0
+    local target = swing * math.sin(2 * math.pi * (t + A.tiltStep) / A.tiltPeriod)
+    local rate = (target - tilted) / A.tiltStep -- degrees a second to be there at the next step
+    local speed = math.abs(rate) / PitchSpeed()
+    if speed < 1e-4 then
+        Pitch(0)
+    else
+        Pitch(rate > 0 and 1 or -1, speed)
+    end
+end
+
+-- Undoes `degrees` of tilt over A.tiltBack seconds.
+local function TiltBack(degrees)
+    Pitch(0)
+    if not MoveViewUpStart or math.abs(degrees) < 0.05 then return end
+    local token = {}
+    backToken = token
+    Pitch(degrees > 0 and -1 or 1, math.abs(degrees) / A.tiltBack / PitchSpeed())
+    C_Timer.After(A.tiltBack, function()
+        if backToken ~= token then return end
+        backToken = nil
+        Pitch(0)
+    end)
+end
+
+local function StartZoom()
+    zoomFrom, zoomed = nil, 0
+    local from = GetCameraZoom and tonumber(GetCameraZoom())
+    -- First person (or nearly) has nothing to zoom in on.
+    if from and from >= A.zoomMin and CameraZoomIn then zoomFrom = from end
+end
+
+local function Zoom(t)
+    if not zoomFrom then return end
+    local share = (tonumber(ns.db.afkZoom) or 0) / 100
+    local want = zoomFrom * share * (1 - math.cos(2 * math.pi * t / A.zoomPeriod)) / 2 -- yards in
+    local step = want - zoomed
+    if math.abs(step) < 0.01 then return end
+    if step > 0 then CameraZoomIn(step) else CameraZoomOut(-step) end
+    zoomed = want
+    ns.db.afkZoomed = zoomed -- for a /reload while away
+end
+
+local function ZoomBack(yards)
+    if yards and yards > 0.01 and CameraZoomOut then CameraZoomOut(yards) end
+end
+
+-- Everything the camera did while away, undone.
+local function StopCamera()
+    StopTurning()
+    TiltBack(tilted)
+    tilted, tiltWait = 0, 0
+    ns.db.afkPitch = nil
+    ZoomBack(zoomed)
+    zoomFrom, zoomed = nil, 0
+    ns.db.afkZoomed = nil
+end
+
+---------------------------------------------------------------------------
 -- Key catcher: the whole screen, over the world (WorldFrame, so it works with the UI hidden).
 ---------------------------------------------------------------------------
 local catcher = CreateFrame("Frame", "EzCinematicAfkCatcher")
@@ -177,6 +275,9 @@ local driver = CreateFrame("Frame", nil, WorldFrame) -- keeps updating with the 
 local tick = 0
 
 local function OnUpdate(_, elapsed)
+    local t = GetTime() - since
+    Tilt(t, elapsed)
+    Zoom(t)
     if flipOK then
         local rate = Rate()
         if rate > 0 then
@@ -201,7 +302,7 @@ local function Cleanup()
     driver:SetScript("OnUpdate", nil)
     catcher:Hide()
     card:Close()
-    StopTurning()
+    StopCamera()
 end
 
 local function Start()
@@ -210,7 +311,11 @@ local function Start()
     if not ns.EnterCinematic() then return end
     active, since, turned, tick = true, GetTime(), 0, 1
     db.afkMode = true
-    db.afkYaw = nil
+    db.afkYaw, db.afkPitch, db.afkZoomed = nil, nil, nil
+    backToken = nil
+    Pitch(0)
+    tilted, tiltWait = 0, 0
+    StartZoom()
     catcher:EnableKeyboard(true)
     catcher:SetPropagateKeyboardInput(false)
     catcher:Show()
@@ -331,9 +436,17 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         if active then return end
         -- A /reload while away: Core's login restore has put everything back but the camera's
         -- turn (arg2 = isReloadingUi). After a relog the camera starts behind you anyway.
-        if db.afkYaw then
-            if arg2 then TurnBack(tonumber(db.afkYaw) or 0) end
-            db.afkYaw = nil
+        if db.afkYaw or db.afkPitch or db.afkZoomed then
+            if arg2 then
+                -- Whatever the camera was doing may still be running through the reload.
+                if MoveViewLeftStop then MoveViewLeftStop() end
+                if MoveViewUpStop then MoveViewUpStop() end
+                if MoveViewDownStop then MoveViewDownStop() end
+                TurnBack(tonumber(db.afkYaw) or 0)
+                TiltBack(tonumber(db.afkPitch) or 0)
+                ZoomBack(tonumber(db.afkZoomed))
+            end
+            db.afkYaw, db.afkPitch, db.afkZoomed = nil, nil, nil
         end
         db.afkMode = nil
         -- Still away after a reload: that AFK is over for AFK mode.
