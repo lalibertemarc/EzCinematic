@@ -517,6 +517,29 @@ check(math.abs(camZoom - 15) < 1e-6, "zoom 0 keeps your zoom")
 comeBack()
 EzCinematicDB.afkTurn, EzCinematicDB.afkTilt, EzCinematicDB.afkZoom = 90, 8, 30
 
+-- The same top tilt speed whatever its size; a bigger tilt still reaches its size.
+local function tiltRun(size, seconds)
+    EzCinematicDB.afkTilt = size
+    pitch, pitchRate = 0, 0
+    goAway()
+    wait(2.1)
+    local top, highest, last = 0, 0, pitch
+    for _ = 1, seconds * 10 do
+        wait(0.1)
+        top = math.max(top, math.abs(pitch - last) / 0.1)
+        highest = math.max(highest, -pitch)
+        last = pitch
+    end
+    comeBack()
+    wait(1)
+    return top, highest
+end
+local slowTop, slowHigh = tiltRun(12, 40)
+local bigTop, bigHigh = tiltRun(30, 100)
+check(math.abs(slowTop - bigTop) < 0.25, string.format("same top tilt speed at 12° and 30°: %.2f vs %.2f", slowTop, bigTop))
+check(slowHigh > 11 and bigHigh > 29, string.format("each reaches its tilt: %.1f, %.1f", slowHigh, bigHigh))
+EzCinematicDB.afkTilt = 12
+
 -- First person: nothing to zoom in on.
 camZoom = 0
 goAway()

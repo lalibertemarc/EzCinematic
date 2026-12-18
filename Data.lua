@@ -199,7 +199,7 @@ ns.CARD = {
 -- AFK mode (AFK.lua). Times in seconds.
 ns.AFK = {
     delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
-    tiltPeriod = 40,  -- once up toward the sky and back
+    tiltSpeed = 0.94, -- degrees a second at the middle of a tilt, whatever its size (12° = 40 s up and back)
     tiltPull = 0.5,   -- how hard the tilt is pulled back onto its path (a share a second)
     tiltChange = 0.1, -- the game is told a new tilt speed once it's off by this share of the top speed
     tiltBack = 0.8,  -- coming back, the tilt eases back over this long
