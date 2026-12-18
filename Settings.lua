@@ -64,6 +64,26 @@ function ns.BuildSettings(db)
         Slider(option.key, option.label, CAMERA_TIPS[option.key] .. LIVE .. ASK, option.text, Changed)
     end
 
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("AFK mode"))
+    local _, afk = Check("afk", "AFK mode",
+        "When you go AFK (/afk, or the game's own after a few idle minutes), cinematic mode turns on by itself: the interface and names step aside, the music comes forward and the camera turns slowly around your character, with your name, where you are and how long you've been away at the bottom of the screen. Any key, click or mouse wheel brings you back and clears AFK. Combat always ends it. If you already turned cinematic mode on yourself, it's left as it is. Also /cine afk, and /cine afk test to try it now.")
+    ns.afkSetting = afk
+    afk:SetValueChangedCallback(function(_, value) ns.AfkChanged(value) end)
+    Slider("afkTurn", "Camera turn",
+        "How long the camera takes to go once around you while you're away. Off keeps it still. Coming back puts it where it was.",
+        function(value)
+            if value <= 0 then return "Off" end
+            return string.format("%d s a turn", value)
+        end)
+    Check("afkCard", "Show who's away",
+        "Your name, level, race, class and guild, where you are, how long you've been away and the time, softly at the bottom of the screen. It hides itself while a screenshot is taken.")
+    Check("afkSkipInstance", "Not in dungeons or raids",
+        "AFK mode doesn't start in a dungeon, raid, battleground or arena: you stay a plain AFK there.")
+    Check("afkSkipGroup", "Not in a group",
+        "AFK mode doesn't start while you're in a party or raid: you stay a plain AFK.")
+    Check("afkSkipResting", "Not in inns or cities",
+        "AFK mode doesn't start while you're resting (an inn or a city): you stay a plain AFK there.")
+
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Combat"))
     Check("epicBattle", "Epic battle",
         "Stay in cinematic mode when combat starts, to film or screenshot your fights without the interface. Off by default: combat turns cinematic mode off so you never fight blind. While it's on, turning cinematic mode off during a fight brings names, nameplates and graphics back when combat ends; press Alt+Z to see your interface right away.")

@@ -13,4 +13,5 @@ Data.lua
 Core.lua
 ZoneText.lua
 Controls.lua
+AFK.lua
 Settings.lua

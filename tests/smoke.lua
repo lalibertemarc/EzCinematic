@@ -1,0 +1,466 @@
+-- AFK mode's state machine on a stubbed game API, with the whole addon loaded: going away and
+-- coming back (key, click, the flag), the camera turn and its way back, modifier and screenshot
+-- keys, combat (Epic battle too), cinematic mode already on by hand, a quick away-and-back, the
+-- "Don't start…" choices, a chat lockdown, and a /reload while away.
+-- lua tests/smoke.lua (inside the addon folder).
+
+local checks, failed = 0, 0
+local function check(ok, what)
+    checks = checks + 1
+    if not ok then
+        failed = failed + 1
+        print("FAIL: " .. what)
+    end
+end
+local function eq(a, b, what)
+    check(a == b, what .. ": got " .. tostring(a) .. ", wanted " .. tostring(b))
+end
+
+---------------------------------------------------------------------------
+-- Stubbed game
+---------------------------------------------------------------------------
+local function Noop() end
+
+-- Any field of Any is Any, and calling it returns Any (twice, for RegisterVerticalLayoutCategory),
+-- so the Settings API and its initializers can be called freely.
+local Any
+Any = setmetatable({}, {
+    __index = function() return Any end,
+    __call = function() return Any, Any end,
+})
+
+local frames = {}
+local FrameMeta = {}
+FrameMeta.__index = function(_, key)
+    if key:match("^%l") then return nil end
+    if key == "SetScript" then
+        return function(f, name, fn) f.scripts[name] = fn end
+    elseif key == "GetScript" then
+        return function(f, name) return f.scripts[name] end
+    elseif key == "HookScript" then
+        return function(f, name, fn)
+            local old = f.scripts[name]
+            f.scripts[name] = function(...) if old then old(...) end fn(...) end
+        end
+    elseif key == "RegisterEvent" then
+        return function(f, event) f.events[event] = true end
+    elseif key == "Show" then
+        return function(f)
+            if not f.shown and f.scripts.OnShow then f.scripts.OnShow(f) end
+            f.shown = true
+        end
+    elseif key == "Hide" then
+        return function(f) f.shown = false end
+    elseif key == "SetShown" then
+        return function(f, on) f.shown = on and true or false end
+    elseif key == "IsShown" then
+        return function(f) return f.shown end
+    elseif key == "SetAlpha" then
+        return function(f, a) f.alpha = a end
+    elseif key == "GetAlpha" then
+        return function(f) return f.alpha or 1 end
+    elseif key == "SetText" then
+        return function(f, t) f.text = t end
+    elseif key == "GetEffectiveScale" then
+        return function() return 1 end
+    elseif key == "SetFont" then
+        return function() return true end
+    elseif key == "SetPropagateKeyboardInput" then
+        return function(f, on) f.propagate = on end
+    elseif key == "EnableKeyboard" then
+        return function(f, on) f.keyboard = on end
+    elseif key == "IsMouseOver" then
+        return function() return false end
+    elseif key == "CreateTexture" or key == "CreateFontString" then
+        return function() return setmetatable({ scripts = {}, events = {} }, FrameMeta) end
+    end
+    return Noop
+end
+local function NewFrame(name)
+    local f = setmetatable({ scripts = {}, events = {}, shown = true, name = name }, FrameMeta)
+    if name then _G[name] = f end
+    frames[#frames + 1] = f
+    return f
+end
+_G.CreateFrame = function(_, name) return NewFrame(name) end
+_G.UIParent = NewFrame("UIParent")
+_G.WorldFrame = NewFrame("WorldFrame")
+
+local function fire(event, ...)
+    for _, f in ipairs(frames) do
+        if f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+local cvars = {
+    Sound_MasterVolume = "0.5", Sound_EnableAllSound = "1", Sound_MusicVolume = "0.2", Sound_EnableMusic = "1",
+    Sound_SFXVolume = "1", Sound_EnableSFX = "1", Sound_AmbienceVolume = "0.6", Sound_EnableAmbience = "1",
+    Sound_DialogVolume = "1", Sound_EnableDialog = "1",
+    nameplateShowEnemies = "1", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1",
+    weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180",
+}
+_G.C_CVar = {
+    GetCVar = function(n) return cvars[n] end,
+    SetCVar = function(n, v) if cvars[n] ~= nil then cvars[n] = tostring(v) end end,
+    GetCVarBool = function(n) return cvars[n] == "1" end,
+}
+
+local now = 1000
+local timers = {}
+_G.GetTime = function() return now end
+_G.C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end }
+-- Moves the clock on, running timers that come due and every frame's OnUpdate.
+local function wait(seconds)
+    local step = 0.1
+    local target = now + seconds
+    while now < target - 1e-9 do
+        now = now + step
+        local due = {}
+        for i = #timers, 1, -1 do
+            if timers[i].at <= now then due[#due + 1] = table.remove(timers, i) end
+        end
+        for i = #due, 1, -1 do due[i].fn() end
+        for _, f in ipairs(frames) do
+            if f.shown and f.scripts.OnUpdate then f.scripts.OnUpdate(f, step) end
+        end
+    end
+end
+
+local afk, combat, locked, group, instance, resting = false, false, false, false, false, false
+local uiShown = true
+local yaw = 0 -- the camera's turn, in degrees
+local sent = {}
+local printed = {}
+_G.IsChatAFK = function() return afk end
+_G.UnitIsAFK = function() return afk end
+_G.issecretvalue = function() return false end
+_G.InCombatLockdown = function() return combat end
+_G.IsInInstance = function() return instance end
+_G.IsInGroup = function() return group end
+_G.IsResting = function() return resting end
+_G.SetUIVisibility = function(on) uiShown = on end
+_G.FlipCameraYaw = function(d) yaw = (yaw + d) % 360 end
+_G.MoveViewLeftStart = Noop
+_G.MoveViewLeftStop = Noop
+_G.C_ChatInfo = {
+    InChatMessagingLockdown = function() return locked end,
+    SendChatMessage = function(_, kind)
+        sent[#sent + 1] = kind
+        if kind == "AFK" then afk = not afk end
+    end,
+}
+_G.UnitExists = function() return false end
+_G.UnitName = function() return "Grim", "Hollowell" end
+_G.UnitLevel = function() return 42 end
+_G.UnitRace = function() return "Undead", "Scourge" end
+_G.UnitClass = function() return "Warlock", "WARLOCK" end
+_G.RAID_CLASS_COLORS = { WARLOCK = { colorStr = "ff8788ee" } }
+_G.GetGuildInfo = function() return "The Indecent Council" end
+_G.GetRealZoneText = function() return "Tirisfal Glades" end
+_G.GetZoneText = function() return "Tirisfal Glades" end
+_G.GetSubZoneText = function() return "Brill" end
+_G.date = function() return "21:47" end
+local shift, ctrl, alt = false, false, false
+_G.IsShiftKeyDown = function() return shift end
+_G.IsControlKeyDown = function() return ctrl end
+_G.IsAltKeyDown = function() return alt end
+_G.GetBindingKey = function(action)
+    if action == "SCREENSHOT" then return "PRINTSCREEN" end
+    if action == "TOGGLEGAMEMENU" then return "ESCAPE" end
+end
+_G.SetOverrideBindingClick = Noop
+_G.ClearOverrideBindings = Noop
+_G.C_AddOns = { IsAddOnLoaded = function() return false end }
+_G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text) printed[#printed + 1] = text end }
+_G.strtrim = function(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
+_G.SlashCmdList = {}
+_G.Settings = Any
+_G.CreateSettingsListSectionHeaderInitializer = Any
+_G.MinimalSliderWithSteppersMixin = Any
+
+local FILES = { "Data.lua", "Core.lua", "ZoneText.lua", "Controls.lua", "AFK.lua", "Settings.lua" }
+local ns
+-- Loads the addon as the game would at login or after a /reload (saved variables kept).
+local function load(reloading)
+    for i = #frames, 1, -1 do
+        local f = frames[i]
+        if f ~= UIParent and f ~= WorldFrame then table.remove(frames, i) end
+    end
+    timers = {}
+    ns = {}
+    for _, file in ipairs(FILES) do assert(loadfile(file))("EzCinematic", ns) end
+    fire("ADDON_LOADED", "EzCinematic")
+    fire("PLAYER_LOGIN")
+    fire("PLAYER_ENTERING_WORLD", not reloading, reloading)
+end
+
+local function catcher() return _G.EzCinematicAfkCatcher end
+local function card() return _G.EzCinematicAfkCard end
+local function on() return EzCinematicDB.saved ~= nil end
+local function goAway()
+    afk = true
+    fire("PLAYER_FLAGS_CHANGED", "player")
+end
+local function comeBack()
+    afk = false
+    fire("PLAYER_FLAGS_CHANGED", "player")
+end
+local function key(k) catcher().scripts.OnKeyDown(catcher(), k) end
+local function near(a, b) return math.abs(((a - b + 180) % 360) - 180) < 1e-6 end
+
+---------------------------------------------------------------------------
+-- Off by default
+---------------------------------------------------------------------------
+load(false)
+eq(EzCinematicDB.afk, false, "AFK mode is off by default")
+goAway()
+wait(5)
+check(not on(), "off: going away changes nothing")
+comeBack()
+
+-- Away time text.
+eq(ns.AwayTime(65), "1:05", "away time under an hour")
+eq(ns.AwayTime(3725), "1:02:05", "away time past an hour")
+
+---------------------------------------------------------------------------
+-- Away and back with a key
+---------------------------------------------------------------------------
+SlashCmdList.EZCINEMATIC("afk on")
+eq(EzCinematicDB.afk, true, "/cine afk on")
+goAway()
+wait(1)
+check(not on(), "waits a moment before starting")
+wait(1.5)
+check(on(), "starts after the delay")
+check(not uiShown, "interface hidden")
+eq(EzCinematicDB.afkMode, true, "afkMode saved for a /reload")
+check(catcher():IsShown(), "key catcher shown")
+eq(catcher().keyboard, true, "catcher takes keys")
+check(card():IsShown(), "card shown")
+local startYaw = yaw
+wait(9)
+check(yaw > 1, "camera turns")
+check(math.abs(yaw - startYaw - 9 * 360 / 90) < 0.5, "turns at the set speed: " .. (yaw - startYaw))
+check(near(EzCinematicDB.afkYaw, yaw), "turn saved for a /reload")
+check(_G.EzCinematicAfkCard.alpha and card().alpha > 0.8, "card faded in")
+
+key("LALT")
+check(on(), "a modifier alone doesn't wake you")
+eq(catcher().propagate, true, "the modifier goes on to the game")
+key("PRINTSCREEN")
+check(on(), "the screenshot key doesn't wake you")
+eq(catcher().propagate, true, "the screenshot key goes on to the game")
+fire("SCREENSHOT_STARTED")
+check(not card():IsShown(), "card out of the shot")
+fire("SCREENSHOT_SUCCEEDED")
+check(card():IsShown(), "card back after the shot")
+
+shift = true
+key("W")
+shift = false
+check(not on(), "a key wakes you")
+eq(catcher().propagate, false, "that key goes no further")
+check(uiShown, "interface back")
+check(not catcher():IsShown(), "catcher gone")
+check(not card():IsShown(), "card gone")
+check(near(yaw, 0), "camera turned back: " .. yaw)
+eq(sent[#sent], "AFK", "AFK cleared from the press")
+check(not afk, "no longer AFK")
+eq(EzCinematicDB.afkMode, nil, "afkMode cleared")
+eq(EzCinematicDB.afkYaw, nil, "saved turn cleared")
+eq(cvars.nameplateShowEnemies, "1", "nameplates back")
+fire("PLAYER_FLAGS_CHANGED", "player") -- the flag change the AFK send brings
+
+---------------------------------------------------------------------------
+-- Back with a click; back by the flag
+---------------------------------------------------------------------------
+goAway()
+wait(3)
+check(on(), "starts again on the next AFK")
+catcher().scripts.OnMouseDown(catcher(), "LeftButton")
+check(not on() and not afk, "a click wakes you and clears AFK")
+fire("PLAYER_FLAGS_CHANGED", "player")
+
+goAway()
+wait(3)
+comeBack()
+check(not on(), "the flag going off ends it")
+check(near(yaw, 0), "camera back after the flag")
+
+---------------------------------------------------------------------------
+-- Away and straight back: no blink
+---------------------------------------------------------------------------
+goAway()
+wait(1)
+comeBack()
+wait(3)
+check(not on(), "away and back within the delay: nothing")
+goAway()
+wait(3)
+check(on(), "a later AFK still starts it")
+comeBack()
+
+---------------------------------------------------------------------------
+-- Combat, Epic battle or not
+---------------------------------------------------------------------------
+EzCinematicDB.epicBattle = true
+goAway()
+wait(3)
+check(on(), "on before the fight")
+fire("PLAYER_REGEN_DISABLED")
+check(not on() and uiShown, "combat ends AFK mode even with Epic battle")
+combat = true
+comeBack()
+goAway()
+wait(3)
+check(not on(), "no start in combat")
+combat = false
+fire("PLAYER_REGEN_ENABLED")
+wait(3)
+check(not on(), "that AFK had its chance")
+comeBack()
+
+-- Epic battle still keeps cinematic mode you turned on yourself.
+EzCinematic_Toggle()
+fire("PLAYER_REGEN_DISABLED")
+check(on(), "Epic battle keeps hand-made cinematic mode")
+EzCinematic_Toggle()
+EzCinematicDB.epicBattle = false
+
+---------------------------------------------------------------------------
+-- Cinematic mode already on by hand
+---------------------------------------------------------------------------
+EzCinematic_Toggle()
+check(on(), "on by hand")
+goAway()
+wait(3)
+check(not catcher():IsShown(), "left alone when on by hand")
+comeBack()
+check(on(), "coming back doesn't turn hand-made cinematic mode off")
+EzCinematic_Toggle()
+check(not on(), "off by hand")
+
+---------------------------------------------------------------------------
+-- "Don't start…" choices
+---------------------------------------------------------------------------
+EzCinematicDB.afkSkipGroup = true
+group = true
+goAway()
+wait(3)
+check(not on(), "skipped in a group")
+comeBack()
+group = false
+goAway()
+wait(3)
+check(on(), "starts out of the group")
+comeBack()
+EzCinematicDB.afkSkipGroup = false
+
+EzCinematicDB.afkSkipInstance, instance = true, true
+goAway()
+wait(3)
+check(not on(), "skipped in an instance")
+comeBack()
+EzCinematicDB.afkSkipInstance, instance = false, false
+
+EzCinematicDB.afkSkipResting, resting = true, true
+goAway()
+wait(3)
+check(not on(), "skipped while resting")
+comeBack()
+EzCinematicDB.afkSkipResting, resting = false, false
+
+-- A text box in use: no start (it would get your keys).
+local focus = {}
+_G.GetCurrentKeyBoardFocus = function() return focus end
+goAway()
+wait(3)
+check(not on(), "no start while a text box has the keyboard")
+comeBack()
+_G.GetCurrentKeyBoardFocus = function() return nil end
+
+---------------------------------------------------------------------------
+-- Chat lockdown: the flag can't be cleared, so it waits for the next AFK
+---------------------------------------------------------------------------
+locked = true
+goAway()
+wait(3)
+local before = #sent
+key("SPACE")
+check(not on(), "a key still wakes you in a lockdown")
+eq(#sent, before, "nothing sent in a lockdown")
+check(afk, "still AFK")
+fire("PLAYER_FLAGS_CHANGED", "player") -- some other flag
+wait(3)
+check(not on(), "doesn't come straight back while still AFK")
+locked = false
+comeBack()
+goAway()
+wait(3)
+check(on(), "the next AFK starts it")
+
+---------------------------------------------------------------------------
+-- /reload while away
+---------------------------------------------------------------------------
+wait(5)
+check(not near(yaw, 0), "camera turned before the reload")
+load(true)
+check(not on(), "login restore after a /reload")
+check(uiShown, "interface back after the reload")
+check(near(yaw, 0), "camera turned back after the reload: " .. yaw)
+eq(EzCinematicDB.afkYaw, nil, "saved turn cleared after the reload")
+eq(EzCinematicDB.afkMode, nil, "afkMode cleared after the reload")
+fire("PLAYER_FLAGS_CHANGED", "player")
+wait(3)
+check(not on(), "still AFK after a reload: waits for the next AFK")
+comeBack()
+goAway()
+wait(3)
+check(on(), "next AFK after the reload starts it")
+
+-- A relog: the camera starts behind you, so no turn back.
+wait(5)
+local turnedTo = yaw
+load(false)
+check(near(yaw, turnedTo), "no turn back after a relog")
+eq(EzCinematicDB.afkYaw, nil, "saved turn cleared after a relog")
+comeBack()
+
+---------------------------------------------------------------------------
+-- Turning it off while away; the still camera; the test command
+---------------------------------------------------------------------------
+goAway()
+wait(3)
+SlashCmdList.EZCINEMATIC("afk off")
+check(not on(), "/cine afk off ends it")
+comeBack()
+SlashCmdList.EZCINEMATIC("afk on")
+
+EzCinematicDB.afkTurn = 0
+yaw = 0
+goAway()
+wait(3)
+wait(5)
+check(near(yaw, 0), "turn 0 keeps the camera still")
+comeBack()
+EzCinematicDB.afkTurn = 90
+
+SlashCmdList.EZCINEMATIC("afk test")
+check(on() and catcher():IsShown(), "/cine afk test starts it")
+before = #sent
+key("W")
+check(not on(), "test ends with a key")
+eq(#sent, before, "test sends nothing (not AFK)")
+
+-- Blocked camera turn: falls back without the way back.
+goAway()
+wait(3)
+fire("ADDON_ACTION_BLOCKED", "EzCinematic", "FlipCameraYaw()")
+local blockedAt = yaw
+wait(2)
+check(near(yaw, blockedAt), "no more FlipCameraYaw once blocked")
+comeBack()
+check(not on(), "still leaves after a block")
+
+print(string.format("%d checks, %d failed", checks, failed))
+if failed > 0 then os.exit(1) end

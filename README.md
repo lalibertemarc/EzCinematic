@@ -18,6 +18,16 @@ When you turn cinematic mode on, EzCinematic:
 
 When you turn it off, it puts back **your exact settings**: nameplates, names, graphics and every volume slider, not just defaults.
 
+## AFK mode
+
+Turn on **AFK mode** (options page, or `/cine afk on`) and going AFK becomes a little screensaver: cinematic mode turns on by itself, the camera turns slowly around your character, and a card at the bottom of the screen shows your name, level, race, class and guild, where you are, how long you've been away and the time.
+
+- **Any key, click or mouse wheel** brings you back: everything returns as you had it, your AFK is cleared and the camera is back where you left it. That first press only wakes you, so W won't walk you off
+- **Alt** (for Alt+Tab) and your **screenshot key** don't wake you: take screenshots of your character while away, and the card hides itself for the shot
+- **Combat** always ends it, even with Epic battle on
+- If you turned cinematic mode on yourself, AFK mode leaves it alone
+- `/cine afk test` tries it without going AFK
+
 ## How to use it
 
 The easiest way is a macro on a key you can reach:
@@ -47,6 +57,7 @@ Tips:
 - **Hide player names:** on by default; turn it off to keep other players' names, for group shots or role-play scenes
 - **Show place names:** on by default; turn it off for no place names at all (also `/cine zone on|off`). They fade out after about 6 seconds, so wait a moment before a screenshot if you just arrived
 - **Follow your character**, **Side offset** and **Frame height:** off by default; move the camera off its fixed center while cinematic mode is on: it follows your head when you sit or lie down, stands to one side, or frames you higher or lower. Tick **Try the camera now** (or `/cine camera`) to see them while you move the sliders. To tune them for each shot without leaving cinematic mode, bind a key to **Camera controls** (Key Bindings > EzCinematic) or type `/cine adjust`: Up/Down pick an option, Left/Right change it (hold to keep going), Backspace turns it off, Esc or the X closes the panel. With your interface shown, the same key opens it with the camera preview on. It fades out a few seconds after your last change and never shows in your screenshots. While one is used, the game's Keep Character Centered (Accessibility > Motion Sickness) is set aside, since it blocks them. They use the game's experimental camera settings: the first time, the game asks you to accept them (click Accept)
+- **AFK mode:** off by default; cinematic mode while you're away (also `/cine afk on|off`). **Camera turn** sets how long the camera takes to go once around you (90 seconds by default, Off keeps it still), **Show who's away** turns the card off, and **Not in dungeons or raids**, **Not in a group** and **Not in inns or cities** keep a plain AFK there
 - **Epic battle:** off by default; turn it on to stay in cinematic mode when combat starts, for fight footage and battle screenshots (also `/cine epic on|off`)
 - **Change volumes:** on by default; turn it off to keep your own volumes in cinematic mode
 - **Master, Music, Effects, Ambience and Dialog volume:** the cinematic mix (music 100%, effects 30%, ambience 40%, dialog 60% by default); slide one to 0 to turn that sound off. With EzSoundMixer installed, **Use EzSoundMixer's Music focus** (on by default) uses your preset instead
@@ -69,3 +80,5 @@ The defaults are safe on an 8 GB graphics card. With a stronger card, raise them
 - **Works great with [EzSoundMixer](https://github.com/lalibertemarc/EzSoundMixer):** if it's installed, EzCinematic can use your own *Music focus* preset. Without it, set the cinematic mix with the volume sliders on the options page. EzSoundMixer is optional
 
 Made for **WoW Forever**.
+
+Feedback, bug reports and update pings: join the EzAddons Discord, https://discord.com/invite/bZrAYqbsD8

@@ -363,9 +363,11 @@ end
 ---------------------------------------------------------------------------
 -- Enter / exit
 ---------------------------------------------------------------------------
-local function Enter()
+-- quiet: started by AFK mode (AFK.lua), which can't clear your target and says nothing about it.
+local function Enter(quiet)
     if InCombatLockdown() then
-        return Print("Can't start cinematic mode in combat.")
+        if not quiet then Print("Can't start cinematic mode in combat.") end
+        return
     end
     -- Leaving cinematic mode may still be fading back to your volumes: those are yours.
     local yours = StopFade()
@@ -382,7 +384,7 @@ local function Enter()
     SetUIShown(false)
     SetEscOverride(true)
     SetClearOnPress(false)
-    if UnitExists("target") then
+    if UnitExists("target") and not quiet then
         -- Started from /cine, which can't clear it.
         Print("Your target's name still shows: press Esc to clear it.")
     end
@@ -402,6 +404,7 @@ local function Restore()
     SetUIShown(true)
     SetEscOverride(false)
     SetClearOnPress(true)
+    ns.StopAfk() -- last: whatever happens there, the interface is back
 end
 
 local function Exit()
@@ -419,6 +422,17 @@ function EzCinematic_Toggle()
     if not db then return end
     if pendingExit then return end -- already leaving once combat ends
     if db.saved then Exit() else Enter() end
+end
+
+-- For AFK mode (AFK.lua): true once cinematic mode is on.
+function ns.EnterCinematic()
+    if not db or db.saved or pendingExit then return false end
+    Enter(true)
+    return db.saved ~= nil
+end
+
+function ns.ExitCinematic()
+    if db and db.saved and not pendingExit then Exit() end
 end
 
 ---------------------------------------------------------------------------
@@ -479,13 +493,15 @@ SlashCmdList.EZCINEMATIC = function(msg)
         if ns.zoneTextSetting then ns.zoneTextSetting:NotifyUpdate() end
         Print(db.zoneText and "Place names on: the zone you walk or fly into shows at the top of the screen in cinematic mode."
             or "Place names off.")
+    elseif cmd:match("^afk") then
+        ns.AfkCommand(cmd)
     elseif cmd:match("^mute") then
         if not Switch(cmd, "mute", "muteMusic") then return end
         Print(db.muteMusic and "Music muted in cinematic mode." or "Music plays in cinematic mode.")
         UpdateSound()
     else
         Print("/cine - toggle cinematic mode, /cine epic [on|off] - stay on in combat, "
-            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine config - options")
+            .. "/cine mute [on|off] - no music, /cine zone [on|off] - place names, /cine camera [on|off] - try the camera options, /cine adjust - camera controls in cinematic mode, /cine afk [on|off|test] - cinematic mode while you're away, /cine config - options")
     end
 end
 
@@ -527,9 +543,10 @@ events:SetScript("OnEvent", function(_, event, arg1)
         -- Fires just before combat lockdown, so the UI, nameplates and Esc can still all come back
         -- now; waiting for the fight to end would leave you fighting blind. Epic battle keeps it
         -- on for filming fights: leaving then waits for combat to end.
-        -- The camera controls' keys are override bindings, also locked in combat.
+        -- The camera controls' keys are override bindings, also locked in combat. AFK mode always
+        -- ends: you're needed back, Epic battle or not.
         ns.CloseControls()
-        if db and db.saved and not pendingExit and not db.epicBattle then
+        if db and db.saved and not pendingExit and (not db.epicBattle or db.afkMode) then
             Print("Combat started, leaving cinematic mode.")
             Exit()
         end

@@ -25,4 +25,9 @@ read_globals = {
     "strtrim", "GetTime", "InCombatLockdown", "SetUIVisibility", "UnitExists",
     "GetRealZoneText", "GetZoneText", "GetSubZoneText",
     "GetBindingKey", "SetOverrideBindingClick", "ClearOverrideBindings",
+    -- AFK mode
+    "C_Timer", "C_ChatInfo", "SendChatMessage", "IsChatAFK", "UnitIsAFK", "issecretvalue",
+    "IsInInstance", "IsInGroup", "IsResting", "UnitName", "UnitLevel", "UnitRace", "UnitClass",
+    "RAID_CLASS_COLORS", "GetGuildInfo", "date", "IsShiftKeyDown", "IsControlKeyDown", "IsAltKeyDown",
+    "FlipCameraYaw", "MoveViewLeftStart", "MoveViewLeftStop", "GetCurrentKeyBoardFocus",
 }

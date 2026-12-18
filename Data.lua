@@ -130,6 +130,13 @@ ns.DEFAULTS = {
     volSFX = 30,
     volAmbience = 40,
     volDialog = 60,
+    -- AFK mode (AFK.lua): cinematic mode while you're away, the camera slowly turning around you.
+    afk = false,             -- off until you turn it on
+    afkTurn = 90,            -- seconds for the camera to go once around you (0 = it stays still)
+    afkCard = true,          -- your name, place and time away at the bottom of the screen
+    afkSkipInstance = false, -- don't start in a dungeon, raid, battleground or arena
+    afkSkipGroup = false,    -- don't start in a party or raid
+    afkSkipResting = false,  -- don't start in an inn or a city
 }
 
 -- Slider ranges (min, max, step). Maxima are values the client is known to accept.
@@ -141,6 +148,7 @@ ns.SLIDERS = {
     cameraHead = { 0, 3, 0.1 },
     cameraSide = { -3, 3, 0.25 },
     cameraTilt = { 0, 1, 0.05 },
+    afkTurn = { 0, 180, 10 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
 
@@ -165,6 +173,21 @@ ns.PLACE = {
     fadeIn = 1,
     hold = 3,
     fadeOut = 2,
+}
+
+-- AFK mode (AFK.lua). Times in seconds; sizes and `bottom` in screen units (768 = screen height).
+-- The card uses the place names' font and colors.
+ns.AFK = {
+    delay = 2,      -- AFK this long before it starts, so /afk then a step away doesn't blink the screen
+    bottom = 70,
+    nameSize = 26,
+    infoSize = 15,
+    placeSize = 13,
+    placeColor = { 0.7, 0.68, 0.62 },
+    fadeIn = 1.5,
+    -- Keys that never wake you: modifiers alone (Alt+Tab out of the game sends ALT).
+    ignore = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+        LMETA = true, RMETA = true },
 }
 
 -- The Camera options, in the order the options page and the camera controls show them. `text`
