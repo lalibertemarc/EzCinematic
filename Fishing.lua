@@ -17,20 +17,28 @@ local lureOut   -- EzFishing said the lure ran out (until a lure is on again)
 local function API() return EzFishingAPI end
 
 ---------------------------------------------------------------------------
--- Camera sway: swing * sin over A.swayPeriod, eased in over A.swayRamp so it starts from still.
+-- Camera sway: swing * sin(phase), eased in over F.swayRamp so it starts from still. Its top speed
+-- is always F.swaySpeed degrees a second, whatever the swing: a wider sway takes longer to go
+-- across instead of going faster (the phase moves at swaySpeed / swing radians a second). A swing
+-- changed mid-scene eases to its new size (F.swayResize degrees a second), with no jump.
 -- FlipCameraYaw a little each frame, counted (`swayed`, db.fishYaw for a /reload), and turned back
 -- by exactly that when the scene ends. Nothing when the game won't let FlipCameraYaw run.
 ---------------------------------------------------------------------------
 local F = ns.FISH
-local swayed, swayStart = 0, 0
+local swayed, swayTime, phase, size = 0, 0, 0, 0
 
-local function Sway()
+local function Sway(elapsed)
     local swing = tonumber(ns.db.fishSway) or 0
-    if swing <= 0 or not ns.CanFlipCamera() then return end
-    local t = GetTime() - swayStart
-    local ramp = math.min(t / F.swayRamp, 1)
+    if not ns.CanFlipCamera() then return end
+    if swing <= 0 and size <= 0 and math.abs(swayed) < 1e-4 then return end
+    swayTime = swayTime + elapsed
+    -- The size eases toward the setting; the speed along the wave follows the size.
+    local grow = F.swayResize * elapsed
+    size = size + math.max(-grow, math.min(grow, swing - size))
+    if size > 0.01 then phase = phase + F.swaySpeed / size * elapsed end
+    local ramp = math.min(swayTime / F.swayRamp, 1)
     ramp = ramp * ramp * (3 - 2 * ramp) -- smoothstep
-    local want = swing * ramp * math.sin(2 * math.pi * t / F.swayPeriod)
+    local want = size * ramp * math.sin(phase)
     local step = want - swayed
     if math.abs(step) < 1e-4 then return end
     FlipCameraYaw(step)
@@ -85,7 +93,7 @@ end
 local driver = CreateFrame("Frame", nil, WorldFrame) -- keeps updating with the interface hidden
 local tick = 0
 local function OnUpdate(_, elapsed)
-    Sway()
+    Sway(elapsed)
     tick = tick - elapsed
     if tick > 0 then return end
     tick = 1
@@ -114,7 +122,8 @@ local function Start()
         card:Open()
     end
     tick = 1
-    swayed, swayStart = 0, GetTime()
+    swayed, swayTime, phase = 0, 0, 0
+    size = tonumber(db.fishSway) or 0
     db.fishYaw = nil
     driver:SetScript("OnUpdate", OnUpdate)
 end

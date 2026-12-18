@@ -672,6 +672,36 @@ SlashCmdList.EZCINEMATIC("fish off")
 check(not on(), "/cine fish off ends it")
 stopFishing("idle")
 
+-- The same top speed whatever the size, and no jump when it changes mid-scene.
+local function topSpeed(swing, seconds)
+    EzCinematicDB.fishSway = swing
+    cast()
+    wait(8) -- past the ease-in
+    local top, last = 0, yaw
+    for _ = 1, seconds * 10 do
+        wait(0.1)
+        top = math.max(top, math.abs(off(yaw, last)) / 0.1)
+        last = yaw
+    end
+    stopFishing("idle")
+    return top
+end
+local slow, wide = topSpeed(15, 40), topSpeed(45, 100)
+check(math.abs(slow - wide) < 0.3, string.format("same top speed at 15° and 45°: %.2f vs %.2f", slow, wide))
+check(slow < 3.5, string.format("gentle: %.2f degrees a second", slow))
+EzCinematicDB.fishSway = 15
+cast()
+wait(20)
+EzCinematicDB.fishSway = 45
+local top, last = 0, yaw
+for _ = 1, 200 do
+    wait(0.1)
+    top = math.max(top, math.abs(off(yaw, last)) / 0.1)
+    last = yaw
+end
+check(top < 5, string.format("resizing mid-scene doesn't jump: %.2f degrees a second", top))
+stopFishing("idle")
+
 -- Sway off: the camera stays still.
 SlashCmdList.EZCINEMATIC("fish on")
 EzCinematicDB.fishSway = 0

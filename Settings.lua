@@ -104,7 +104,7 @@ function ns.BuildSettings(db)
         ns.fishSetting = fish
         fish:SetValueChangedCallback(function(_, value) ns.FishChanged(value) end)
         Slider("fishSway", "Camera sway",
-            "The camera drifts slowly left and right of the view you framed, so the bobber stays in sight. Off keeps it still. When the scene ends the camera is put back exactly where you framed it.",
+            "How far the camera drifts slowly left and right of the view you framed, so the bobber stays in sight. Always at the same gentle speed: a wider sway takes longer to go across. Off keeps it still. When the scene ends the camera is put back exactly where you framed it.",
             function(value)
                 if value <= 0 then return "Off" end
                 return string.format("%d°", value)

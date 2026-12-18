@@ -212,8 +212,9 @@ ns.AFK = {
 
 -- Fishing scene camera sway.
 ns.FISH = {
-    swayPeriod = 30, -- once left, right and back
-    swayRamp = 6,    -- eased in from still over this long
+    swaySpeed = 3.14, -- degrees a second at the middle of a sway, whatever its size (15° = 30 s a sway)
+    swayRamp = 6,     -- eased in from still over this long
+    swayResize = 2,   -- degrees a second a sway grows or shrinks when you change its size
 }
 
 -- The Camera options, in the order the options page and the camera controls show them. `text`
