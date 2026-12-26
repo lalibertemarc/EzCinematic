@@ -102,6 +102,7 @@ local function CameraTargets()
         local pad = string.format("%.2f", math.min(tilt, ns.CAMERA_PAD_MAX))
         targets[ns.CAMERA_PAD] = pad
         targets[ns.CAMERA_PAD_FLYING] = pad
+        targets[ns.CAMERA_PIVOT] = "0"
     end
     if next(targets) then
         for name, value in pairs(ns.CAMERA_FREE) do targets[name] = value end
@@ -542,6 +543,9 @@ events:SetScript("OnEvent", function(_, event, arg1)
         for key, value in pairs(ns.DEFAULTS) do
             if db[key] == nil then db[key] = value end
         end
+        -- v1.9.0's camera tilt and zoom in: replaced by the pull back (off if the zoom was off).
+        if db.afkZoom == 0 then db.afkPull = 0 end
+        db.afkTilt, db.afkZoom, db.camPitch, db.camZoomed = nil, nil, nil, nil
         ns.BuildSettings(db)
     elseif event == "UPDATE_BINDINGS" then
         BindToggleKeys()

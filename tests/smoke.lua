@@ -99,7 +99,9 @@ local cvars = {
     Sound_SFXVolume = "1", Sound_EnableSFX = "1", Sound_AmbienceVolume = "0.6", Sound_EnableAmbience = "1",
     Sound_DialogVolume = "1", Sound_EnableDialog = "1",
     nameplateShowEnemies = "1", UnitNameNPC = "1", UnitNameFriendlyPlayerName = "1",
-    weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180", cameraPitchMoveSpeed = "90",
+    weatherDensity = "1", ActionButtonUseKeyDown = "1", cameraYawMoveSpeed = "180",
+    cameraDistanceMaxZoomFactor = "2", test_cameraDynamicPitch = "0", test_cameraDynamicPitchBaseFovPad = "0.4",
+    test_cameraDynamicPitchSmartPivotCutoffDist = "10",
 }
 local writes = {} -- CVar name -> times written
 _G.C_CVar = {
@@ -112,7 +114,9 @@ _G.C_CVar = {
 }
 
 local now = 1000
-local pitch, pitchRate, camZoom
+local camZoom = 15 -- yards
+local zoomStop = 39 -- the engine lets the camera no farther out
+local tilts = 0 -- times the camera was tilted
 local timers = {}
 _G.GetTime = function() return now end
 _G.C_Timer = { After = function(d, fn) timers[#timers + 1] = { at = now + d, fn = fn } end }
@@ -122,7 +126,6 @@ local function wait(seconds)
     local target = now + seconds
     while now < target - 1e-9 do
         now = now + step
-        pitch = pitch + pitchRate * step -- the camera moves at the speed it was given
         local due = {}
         for i = #timers, 1, -1 do
             if timers[i].at <= now + 1e-9 then due[#due + 1] = table.remove(timers, i) end
@@ -148,17 +151,11 @@ _G.IsInGroup = function() return group end
 _G.IsResting = function() return resting end
 _G.SetUIVisibility = function(on) uiShown = on end
 _G.FlipCameraYaw = function(d) yaw = (yaw + d) % 360 end
--- Tilt (degrees, + = up) and zoom (yards) as the engine would move them.
--- WoW's "view up" lifts the camera to look down at the ground: + here = toward the ground.
-pitch, pitchRate, camZoom = 0, 0, 15
-local pitchCalls = 0
-_G.MoveViewUpStart = function(speed) pitchCalls = pitchCalls + 1; pitchRate = speed * 90 end
-_G.MoveViewUpStop = function() if pitchRate > 0 then pitchRate = 0 end end
-_G.MoveViewDownStart = function(speed) pitchCalls = pitchCalls + 1; pitchRate = -speed * 90 end
-_G.MoveViewDownStop = function() if pitchRate < 0 then pitchRate = 0 end end
+_G.MoveViewUpStart = function() tilts = tilts + 1 end
+_G.MoveViewDownStart = _G.MoveViewUpStart
 _G.GetCameraZoom = function() return camZoom end
 _G.CameraZoomIn = function(yards) camZoom = camZoom - yards end
-_G.CameraZoomOut = function(yards) camZoom = camZoom + yards end
+_G.CameraZoomOut = function(yards) camZoom = math.min(camZoom + yards, zoomStop) end
 _G.MoveViewLeftStart = Noop
 _G.MoveViewLeftStop = Noop
 _G.C_ChatInfo = {
@@ -302,23 +299,15 @@ check(yaw > 1, "camera turns")
 check(math.abs(yaw - startYaw - 9 * 360 / 90) < 0.5, "turns at the set speed: " .. (yaw - startYaw))
 check(near(EzCinematicDB.camYaw, yaw), "turn saved for a /reload")
 check(_G.EzCinematicAfkCard.alpha and card().alpha > 0.8, "card faded in")
-check(math.abs(pitch) > 1, "camera tilts: " .. pitch)
-check(math.abs(pitch) <= EzCinematicDB.afkTilt + 0.5, "tilt stays within the swing: " .. pitch)
-check(camZoom < 15 - 1, "camera zooms in: " .. camZoom)
-check(camZoom >= 15 * (1 - EzCinematicDB.afkZoom / 100) - 1e-6, "zoom stays within its share: " .. camZoom)
-check(pitch < 0, "the tilt starts toward the sky: " .. pitch)
-local maxTilt, lowest = 0, 0
-pitchCalls = 0
-for _ = 1, 40 do
+check(camZoom > 15 + 0.3, "camera pulls back: " .. camZoom)
+check(near(EzCinematicDB.camPulled, camZoom - 15), "pull back saved for a /reload")
+local nearest, farthest = 99, 0
+for _ = 1, 150 do
     wait(1)
-    maxTilt = math.max(maxTilt, -pitch)
-    lowest = math.max(lowest, pitch)
+    nearest, farthest = math.min(nearest, camZoom), math.max(farthest, camZoom)
 end
-check(maxTilt > EzCinematicDB.afkTilt - 1, "tilt reaches its swing: " .. maxTilt)
-check(maxTilt <= EzCinematicDB.afkTilt + 0.5, "tilt never passes its swing: " .. maxTilt)
-check(lowest < 0.3, "never looks further down than you left it: " .. lowest)
-check(pitchCalls <= 50, "few speed changes (smooth): " .. pitchCalls .. " in 40 s")
-
+check(math.abs(farthest - 27) < 0.1, "pulls back 80% of 15 yards: " .. farthest)
+check(nearest >= 15 - 1e-6, "never closer than you left it: " .. nearest)
 key("LALT")
 check(on(), "a modifier alone doesn't wake you")
 eq(catcher().propagate, true, "the modifier goes on to the game")
@@ -341,8 +330,6 @@ check(not card():IsShown(), "card gone")
 check(near(yaw, 0), "camera turned back: " .. yaw)
 check(math.abs(camZoom - 15) < 1e-6, "zoom back exactly: " .. camZoom)
 wait(1)
-check(math.abs(pitch) < 0.5, "tilt eased back: " .. pitch)
-eq(pitchRate, 0, "tilt stopped")
 eq(sent[#sent], "AFK", "AFK cleared from the press")
 check(not afk, "no longer AFK")
 eq(EzCinematicDB.afkMode, nil, "afkMode cleared")
@@ -483,11 +470,9 @@ check(on(), "the next AFK starts it")
 ---------------------------------------------------------------------------
 wait(12)
 check(not near(yaw, 0), "camera turned before the reload")
-check(math.abs(pitch) > 1 and camZoom < 14, "tilted and zoomed before the reload")
+check(camZoom > 15.5, "pulled back before the reload")
 load(true)
 wait(1)
-check(math.abs(pitch) < 0.5, "tilt eased back after the reload: " .. pitch)
-eq(pitchRate, 0, "tilt stopped after the reload")
 check(math.abs(camZoom - 15) < 1e-6, "zoom back after the reload: " .. camZoom)
 check(not on(), "login restore after a /reload")
 check(uiShown, "interface back after the reload")
@@ -507,7 +492,7 @@ wait(5)
 local turnedTo = yaw
 load(false)
 check(near(yaw, turnedTo), "no turn back after a relog")
-pitch, pitchRate, camZoom = 0, 0, 15 -- a fresh camera after a relog
+camZoom = 15 -- a fresh camera after a relog
 eq(EzCinematicDB.camYaw, nil, "saved turn cleared after a relog")
 comeBack()
 
@@ -521,64 +506,68 @@ check(not on(), "/cine afk off ends it")
 comeBack()
 SlashCmdList.EZCINEMATIC("afk on")
 
-wait(1) -- the last tilt back settles
-EzCinematicDB.afkTurn, EzCinematicDB.afkTilt, EzCinematicDB.afkZoom = 0, 0, 0
-yaw, pitch, camZoom = 0, 0, 15
+EzCinematicDB.afkTurn, EzCinematicDB.afkPull = 0, 0
+yaw, camZoom = 0, 15
 goAway()
 wait(3)
 wait(5)
 check(near(yaw, 0), "turn 0 keeps the camera still")
-check(math.abs(pitch) < 1e-6, "tilt 0 keeps it level")
-check(math.abs(camZoom - 15) < 1e-6, "zoom 0 keeps your zoom")
+check(math.abs(camZoom - 15) < 1e-6, "pull back 0 keeps your zoom")
 comeBack()
-EzCinematicDB.afkTurn, EzCinematicDB.afkTilt, EzCinematicDB.afkZoom = 90, 8, 30
+EzCinematicDB.afkTurn = 90
 
--- The same top tilt speed whatever its size; a bigger tilt still reaches its size.
-local function tiltRun(size, seconds)
-    EzCinematicDB.afkTilt = size
-    pitch, pitchRate = 0, 0
+-- Runs AFK mode from `start` yards; returns the top speed, the farthest, and the nearest once it
+-- has been all the way out.
+local function pullRun(start, percent, seconds)
+    EzCinematicDB.afkPull = percent
+    camZoom = start
     goAway()
     wait(2.1)
-    local top, highest, last = 0, 0, pitch
+    local top, far, close, last = 0, 0, 99, camZoom
     for _ = 1, seconds * 10 do
         wait(0.1)
-        top = math.max(top, math.abs(pitch - last) / 0.1)
-        highest = math.max(highest, -pitch)
-        last = pitch
-    end
-    comeBack()
-    wait(1)
-    return top, highest
-end
-local slowTop, slowHigh = tiltRun(12, 40)
-local bigTop, bigHigh = tiltRun(30, 100)
-check(math.abs(slowTop - bigTop) < 0.25, string.format("same top tilt speed at 12° and 30°: %.2f vs %.2f", slowTop, bigTop))
-check(slowHigh > 11 and bigHigh > 29, string.format("each reaches its tilt: %.1f, %.1f", slowHigh, bigHigh))
-EzCinematicDB.afkTilt = 12
-
--- The same top zoom speed (share of your distance) whatever its size; each reaches its size.
-local function zoomRun(percent, seconds)
-    EzCinematicDB.afkZoom = percent
-    camZoom = 15
-    goAway()
-    wait(2.1)
-    local top, closest, last = 0, 15, camZoom
-    for _ = 1, seconds * 10 do
-        wait(0.1)
-        top = math.max(top, math.abs(camZoom - last) / 0.1 / 15 * 100)
-        closest = math.min(closest, camZoom)
+        top = math.max(top, math.abs(camZoom - last) / 0.1)
+        if camZoom > far + 0.05 then far, close = camZoom, camZoom end
+        close = math.min(close, camZoom)
         last = camZoom
     end
     comeBack()
-    check(math.abs(camZoom - 15) < 1e-6, "zoom back exactly after " .. percent .. "%: " .. camZoom)
-    return top, closest
+    return top, far, close
 end
-local smallTop, smallClose = zoomRun(30, 60)
-local bigZoomTop, bigClose = zoomRun(60, 120)
-check(math.abs(smallTop - bigZoomTop) < 0.15,
-    string.format("same top zoom speed at 30%% and 60%%: %.2f vs %.2f %%/s", smallTop, bigZoomTop))
-check(smallClose < 15 * 0.71 and bigClose < 15 * 0.41, string.format("each reaches its zoom: %.2f, %.2f", smallClose, bigClose))
-EzCinematicDB.afkZoom = 30
+local smallTop, smallFar = pullRun(15, 40, 60)
+check(math.abs(camZoom - 15) < 1e-6, "zoom back exactly after 40%: " .. camZoom)
+local bigTop, bigFar = pullRun(15, 80, 90)
+check(math.abs(smallTop - bigTop) < 0.03, string.format("same top speed at 40%% and 80%%: %.2f vs %.2f", smallTop, bigTop))
+check(math.abs(smallFar - 21) < 0.1 and math.abs(bigFar - 27) < 0.1, string.format("each reaches its size: %.1f, %.1f", smallFar, bigFar))
+
+-- Left close to your character: out to a proper distance, and in again no nearer than 8 yards.
+local _, closeFar, closeNear = pullRun(3.7, 80, 125) -- 67 s out, 40 s in
+check(math.abs(closeFar - 14.4) < 0.1, "from close up, pulls back past 8 yards: " .. closeFar)
+check(math.abs(closeNear - 8) < 0.1, "and eases in to 8 yards: " .. closeNear)
+check(math.abs(camZoom - 3.7) < 1e-6, "your close zoom is back after: " .. camZoom)
+
+-- The game stops the camera short of where it was sent: never closer than you left it.
+zoomStop = 18
+local _, _, stopNear = pullRun(15, 80, 150)
+check(stopNear >= 15 - 1e-6, "stopped short: never closer than you left it: " .. stopNear)
+check(math.abs(camZoom - 15) < 1e-6, "stopped short: your zoom is back after: " .. camZoom)
+zoomStop = 39
+-- The zoom limit CVar is respected.
+cvars.cameraDistanceMaxZoomFactor = "2.6"
+local _, limitFar = pullRun(25, 200, 120)
+check(limitFar <= 30.1, "never past the farthest: " .. limitFar)
+cvars.cameraDistanceMaxZoomFactor = "2"
+EzCinematicDB.afkPull = 80
+eq(tilts, 0, "the camera is never tilted")
+
+-- Frame height: the camera must not slide into your feet at the ground; yours comes back.
+EzCinematicDB.cameraTilt = 1
+goAway()
+wait(3)
+eq(cvars.test_cameraDynamicPitchSmartPivotCutoffDist, "0", "frame height: tilts in place at the ground")
+comeBack()
+eq(cvars.test_cameraDynamicPitchSmartPivotCutoffDist, "10", "your own value back")
+EzCinematicDB.cameraTilt = 0
 
 -- First person: nothing to zoom in on.
 camZoom = 0
@@ -811,7 +800,7 @@ EzCinematicDB.flightTimes = nil
 
 SlashCmdList.EZCINEMATIC("flight on")
 eq(EzCinematicDB.flight, true, "/cine flight on")
-yaw, pitch, camZoom = 0, 0, 15
+yaw, camZoom = 0, 15
 sound = soundWrites()
 takeOff()
 check(on(), "a flight starts the scene")
@@ -825,7 +814,7 @@ check(flightCard().info.text:find("Flying from Southshore", 1, true), "card: whe
 check(flightCard().info.text:find("in the air 0:00", 1, true), "card: first flight counts up: " .. flightCard().info.text)
 wait(20)
 check(not near(yaw, 0), "the camera turns in flight")
-check(pitch < -1 and camZoom < 15, "and tilts and zooms")
+check(camZoom > 15.5, "and pulls back")
 check(flightCard().info.text:find("in the air 0:[12]%d"), "card counts up: " .. flightCard().info.text)
 wait(75)
 land()

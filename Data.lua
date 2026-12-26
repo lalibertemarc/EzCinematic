@@ -83,6 +83,10 @@ ns.CAMERA_SIDE = "test_cameraOverShoulder"           -- yards sideways (+ = came
 ns.CAMERA_PITCH = "test_cameraDynamicPitch"          -- 1 = tilt the view, by the pad below
 ns.CAMERA_PAD = "test_cameraDynamicPitchBaseFovPad"
 ns.CAMERA_PAD_FLYING = "test_cameraDynamicPitchBaseFovPadFlying" -- same, on a flying mount
+-- With dynamic pitch on and the camera within this many yards (the game's default is 10), a camera
+-- that touches the ground slides in to your character's feet, ending up inside them looking up. 0 =
+-- it stays where it is and tilts in place, as without dynamic pitch.
+ns.CAMERA_PIVOT = "test_cameraDynamicPitchSmartPivotCutoffDist"
 -- 1.00 gave no tilt at all in-game (Marc 2026-12-11; DynamicCam's slider stops at 0.99 too), so
 -- "Frame height" 100% sends this.
 ns.CAMERA_PAD_MAX = 0.99
@@ -102,7 +106,7 @@ ns.CAMERA_FREE = {
     CameraReduceUnexpectedMovement = "0",
 }
 -- Every CVar the camera options may touch: remembered before the first change.
-ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD, ns.CAMERA_PAD_FLYING }
+ns.CAMERA_CVARS = { ns.CAMERA_HEAD, ns.CAMERA_SIDE, ns.CAMERA_PITCH, ns.CAMERA_PAD, ns.CAMERA_PAD_FLYING, ns.CAMERA_PIVOT }
 for name in pairs(ns.CAMERA_FREE) do table.insert(ns.CAMERA_CVARS, name) end
 for name in pairs(ns.CAMERA_FOLLOW) do table.insert(ns.CAMERA_CVARS, name) end
 
@@ -133,8 +137,7 @@ ns.DEFAULTS = {
     -- AFK mode (AFK.lua): cinematic mode while you're away, the camera slowly turning around you.
     afk = false,             -- off until you turn it on
     afkTurn = 90,            -- seconds for the camera to go once around you (0 = it stays still)
-    afkTilt = 12,            -- degrees the camera rises toward the sky and back (0 = level)
-    afkZoom = 30,            -- percent the camera eases in toward you and back (0 = stays)
+    afkPull = 80,            -- percent of your distance the camera pulls back and eases in again (0 = stays)
     afkCard = true,          -- your name, place and time away at the bottom of the screen
     afkSkipInstance = false, -- don't start in a dungeon, raid, battleground or arena
     afkSkipGroup = false,    -- don't start in a party or raid
@@ -157,8 +160,7 @@ ns.SLIDERS = {
     cameraSide = { -3, 3, 0.25 },
     cameraTilt = { 0, 1, 0.05 },
     afkTurn = { 0, 180, 10 },
-    afkTilt = { 0, 30, 2 },
-    afkZoom = { 0, 60, 5 },
+    afkPull = { 0, 200, 10 },
     fishSway = { 0, 45, 5 },
 }
 for _, ch in ipairs(ns.SOUND_CHANNELS) do ns.SLIDERS[ch.key] = { 0, 100, 5 } end
@@ -217,12 +219,11 @@ ns.FLIGHT = {
 
 -- The camera movement of AFK mode and the Flight scene (Motion.lua).
 ns.MOTION = {
-    tiltSpeed = 0.94, -- degrees a second at the middle of a tilt, whatever its size (12° = 40 s up and back)
-    tiltPull = 0.5,   -- how hard the tilt is pulled back onto its path (a share a second)
-    tiltChange = 0.1, -- the game is told a new tilt speed once it's off by this share of the top speed
-    tiltBack = 0.8,  -- coming back, the tilt eases back over this long
-    zoomSpeed = 1.57, -- percent of your distance a second at the middle of a zoom, whatever its size (30% = 60 s)
-    zoomMin = 2,     -- yards: closer than this (first person), no zoom
+    pullSpeed = 0.25, -- yards a second at the middle of a pull back, whatever its length
+    near = 8,         -- yards: the nearest it eases back in to (or your own distance, if farther)
+    far = 30,         -- yards: never pulls back past this
+    zoomMin = 2,      -- yards: closer than this (first person), the zoom is left alone
+    zoomBase = 15,    -- yards the camera goes out at cameraDistanceMaxZoomFactor 1
 }
 
 -- Fishing scene camera sway.

@@ -93,14 +93,8 @@ function ns.BuildSettings(db)
             if value <= 0 then return "Off" end
             return string.format("%d s a turn", value)
         end)
-    Slider("afkTilt", "Camera tilt",
-        "How far the camera slowly rises from your own view toward the horizon and the sky while it turns, then settles back. Always at the same gentle speed: a bigger tilt takes longer. It never looks further down than you left it. Off keeps it level. At the end it eases back to where it was, within a degree or so. Close to the ground or a wall, the game can push the camera in as it dips.",
-        function(value)
-            if value <= 0 then return "Off" end
-            return string.format("%d°", value)
-        end)
-    Slider("afkZoom", "Camera zoom",
-        "How far the camera slowly eases in toward you, then back out. Always at the same gentle speed: a bigger zoom takes longer. Off keeps your zoom. At the end your zoom is put back as it was.",
+    Slider("afkPull", "Camera pull back",
+        "How far the camera slowly pulls back from you to show the place, then eases in again, as a share of your own distance. It never comes closer than you left it. Always at the same gentle speed: a bigger pull back takes longer. Off keeps your zoom. At the end your zoom is put back as it was.",
         function(value)
             if value <= 0 then return "Off" end
             return string.format("%d%%", value)

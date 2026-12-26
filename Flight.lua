@@ -1,6 +1,6 @@
 -- EzCinematic: Flight scene. Take a flight path and cinematic mode turns itself on: the interface
 -- and names step aside, the sound fades to your cinematic mix, and the camera moves as in AFK mode
--- (Motion.lua, the same Camera turn / tilt / zoom settings). A small card at the bottom says where
+-- (Motion.lua, the same Camera turn / pull back settings). A small card at the bottom says where
 -- you're flying and how long is left. Landing brings everything back. You can't steer on a flight,
 -- so there's no key catcher: your cinematic key (or Esc) still leaves, and then it stays off until
 -- you land. Combat ends it too. Cinematic mode you turned on yourself is left alone.

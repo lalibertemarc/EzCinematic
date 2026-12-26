@@ -1,8 +1,8 @@
 -- EzCinematic: the slow camera movement of AFK mode and the Flight scene. The camera turns around
--- your character (db.afkTurn seconds a turn), rises toward the sky and back (db.afkTilt degrees) and
--- eases in toward you and back out (db.afkZoom percent), each at a fixed gentle top speed whatever
--- its size. Everything it does is counted and undone at the end, also after a /reload (Core's login
--- restore puts the rest back; this file the camera). One scene at a time uses it.
+-- your character (db.afkTurn seconds a turn) while it pulls back to show the place and eases in
+-- again (db.afkPull percent). Everything it does is counted and undone at the end, also after a
+-- /reload (Core's login restore puts the rest back; this file the camera). One scene at a time
+-- uses it.
 local addonName, ns = ...
 
 local M = ns.MOTION
@@ -56,128 +56,79 @@ local function StopTurning()
 end
 
 ---------------------------------------------------------------------------
--- Tilt and zoom
+-- Pull back
 ---------------------------------------------------------------------------
--- Tilt: the camera rises slowly from your own framing toward the horizon and the sky, db.afkTilt
--- degrees at most, and settles back; it never looks further down than you left it. Its top speed
--- is always M.tiltSpeed degrees a second, whatever the size: a bigger tilt takes longer to go up
--- and back (`tiltPhase` moves at 2 * tiltSpeed / size radians a second) instead of going faster. In WoW "view up" lifts the camera to look down at the ground, so the sky is
--- MoveViewDownStart (the camera dips and looks up) and the way back is MoveViewUpStart.
--- FlipCameraYaw has no tilting twin, so they run at a speed (a share of cameraPitchMoveSpeed,
--- degrees a second) following the wave's own speed, plus a gentle pull toward where it should be,
--- and the tilt is counted from the speeds given (`tilted`, degrees skyward). The game is only told
--- again once the speed is off by M.tiltChange of that top speed (about once a second), so
--- the motion stays smooth.
--- Coming back runs it the other way for M.tiltBack s: back within a degree or so (frame timing;
--- the game's tilt limit can stop it early). Zoom: the camera eases in by db.afkZoom percent and back
--- out (CameraZoomIn/Out, as DialogueUI does), each step counted, so coming back zooms out by exactly
--- what went in. Like the tilt, its top speed is fixed, M.zoomSpeed percent of your distance a second
--- (`zoomPhase` moves at 2 * zoomSpeed / percent): a bigger zoom takes longer, not faster.
-local tilted, tiltDir, tiltSpeed, tiltPhase = 0, 0, 0, 0
-local backToken          -- the running tilt back's token
-local zoomFrom, zoomed   -- zoom distance at the start (nil = no zoom), yards zoomed in so far
-local zoomPhase = 0
+-- The camera eases out from where you left it, then in and out again between M.near yards (or your
+-- own distance, if that's farther) and db.afkPull percent past it, at M.pullSpeed yards a second
+-- at most: a longer way takes longer, not faster. It never comes closer than you left it.
+-- There is no tilt on purpose. Looking up means the camera swings down (MoveViewDownStart), and
+-- once it reaches the ground the game slides it into your character's feet; the game doesn't tell
+-- the camera's angle either, so a tilt can only be guessed and drifts over a long time away.
+local from           -- zoom distance at the start (nil = the zoom is left alone)
+local pulled = 0     -- yards pulled back so far (CameraZoomOut/In)
+local phase = 0      -- radians: 0 = nearest, pi = farthest
 
-local function PitchSpeed()
-    local full = tonumber(GetCVar("cameraPitchMoveSpeed")) or 90
-    return full > 0 and full or 90
+-- Zooms in by up to `yards`, never past `floor` yards from you, whatever the count says (the game
+-- may have stopped a step out). Returns how far it went.
+local function ZoomIn(yards, floor)
+    local at = tonumber(GetCameraZoom())
+    if at and floor then yards = math.min(yards, at - floor) end
+    if yards <= 1e-6 then return 0 end
+    CameraZoomIn(yards)
+    return yards
 end
 
--- dir 1 = toward the sky, -1 = back down, 0 = still; speed = share of PitchSpeed().
-local function Pitch(dir, speed)
-    if not MoveViewDownStart then return end
-    if tiltDir == 1 and dir ~= 1 then MoveViewDownStop() end
-    if tiltDir == -1 and dir ~= -1 then MoveViewUpStop() end
-    if dir == 1 then
-        MoveViewDownStart(speed)
-    elseif dir == -1 then
-        MoveViewUpStart(speed)
-    end
-    tiltDir, tiltSpeed = dir, dir ~= 0 and speed or 0
-end
-
-local function Tilt(elapsed)
-    local db = ns.db
-    tilted = tilted + tiltDir * tiltSpeed * PitchSpeed() * elapsed
-    db.camPitch = tilted -- for a /reload
-    local swing = tonumber(db.afkTilt) or 0
-    if swing <= 0 and tiltDir == 0 then return end
-    local wave = 0 -- the wave's own speed, degrees a second
-    if swing > 0 then
-        tiltPhase = tiltPhase + 2 * M.tiltSpeed / swing * elapsed
-        wave = M.tiltSpeed * math.sin(tiltPhase)
-    end
-    local target = swing * (1 - math.cos(tiltPhase)) / 2 -- 0 (your framing) up to swing and back
-    local rate = wave + (target - tilted) * M.tiltPull -- degrees a second
-    local full = PitchSpeed()
-    local now = tiltDir * tiltSpeed * full -- degrees a second it moves at now
-    -- Told again only once off by M.tiltChange of the top speed: small, rare steps.
-    if math.abs(rate - now) < M.tiltChange * M.tiltSpeed then return end
-    if math.abs(rate) < 1e-3 then
-        Pitch(0)
-    else
-        Pitch(rate > 0 and 1 or -1, math.abs(rate) / full)
+local function StartPull()
+    from, pulled, phase = nil, 0, 0
+    if not (GetCameraZoom and CameraZoomIn and CameraZoomOut) then return end
+    local at = tonumber(GetCameraZoom())
+    -- First person stays first person.
+    if at and at >= M.zoomMin then
+        from = at
+        ns.db.camFrom = from -- for a /reload
     end
 end
 
--- Undoes `degrees` of tilt (skyward) over M.tiltBack seconds.
-local function TiltBack(degrees)
-    Pitch(0)
-    if not MoveViewDownStart or math.abs(degrees) < 0.05 then return end
-    local token = {}
-    backToken = token
-    Pitch(degrees > 0 and -1 or 1, math.abs(degrees) / M.tiltBack / PitchSpeed())
-    C_Timer.After(M.tiltBack, function()
-        if backToken ~= token then return end
-        backToken = nil
-        Pitch(0)
-    end)
-end
-
-local function StartZoom()
-    zoomFrom, zoomed, zoomPhase = nil, 0, 0
-    local from = GetCameraZoom and tonumber(GetCameraZoom())
-    -- First person (or nearly) has nothing to zoom in on.
-    if from and from >= M.zoomMin and CameraZoomIn then zoomFrom = from end
-end
-
-local function Zoom(elapsed)
-    if not zoomFrom then return end
-    local percent = tonumber(ns.db.afkZoom) or 0
+local function Pull(elapsed)
+    if not from then return end
+    local percent = tonumber(ns.db.afkPull) or 0
     if percent <= 0 then return end
-    zoomPhase = zoomPhase + 2 * M.zoomSpeed / percent * elapsed
-    local want = zoomFrom * percent / 100 * (1 - math.cos(zoomPhase)) / 2 -- yards in
-    local step = want - zoomed
+    local near = math.max(from, M.near)
+    -- As far as the game lets the camera go (15 yards times this CVar).
+    local limit = M.zoomBase * (tonumber(GetCVar("cameraDistanceMaxZoomFactor")) or 1) - 1
+    local far = math.max(near, math.min(near * (1 + percent / 100), M.far, limit))
+    -- The first way out starts at your own distance; after it, near and far.
+    local low = phase < math.pi and from or near
+    local span = far - low
+    if span < 0.1 then return end
+    phase = phase + 2 * M.pullSpeed / span * elapsed
+    local step = low - from + span * (1 - math.cos(phase)) / 2 - pulled
     if math.abs(step) < 0.01 then return end
-    if step > 0 then CameraZoomIn(step) else CameraZoomOut(-step) end
-    zoomed = want
-    ns.db.camZoomed = zoomed -- for a /reload
-end
-
-local function ZoomBack(yards)
-    if yards and yards > 1e-6 and CameraZoomOut then CameraZoomOut(yards) end
+    if step > 0 then
+        CameraZoomOut(step)
+        pulled = pulled + step
+    else
+        pulled = pulled - ZoomIn(-step, from)
+    end
+    ns.db.camPulled = pulled -- for a /reload
 end
 
 ---------------------------------------------------------------------------
 -- What the scenes call
 ---------------------------------------------------------------------------
--- Starts turning, tilting and zooming from where the camera is now.
+-- Starts turning and pulling back from where the camera is now.
 function ns.MotionStart()
     local db = ns.db
     running, turned = true, 0
-    db.camYaw, db.camPitch, db.camZoomed = nil, nil, nil
-    backToken = nil
-    Pitch(0)
-    tilted, tiltPhase = 0, 0
-    StartZoom()
+    db.camYaw, db.camPulled, db.camFrom = nil, nil, nil
+    StartPull()
     StartTurning()
 end
 
 -- Each frame while it runs.
 function ns.MotionUpdate(elapsed)
     if not running then return end
-    Tilt(elapsed)
-    Zoom(elapsed)
+    Pull(elapsed)
     if flipOK then
         local rate = Rate()
         if rate > 0 then
@@ -194,12 +145,9 @@ function ns.MotionStop()
     if not running then return end
     running = false
     StopTurning()
-    TiltBack(tilted)
-    tilted = 0
-    ns.db.camPitch = nil
-    ZoomBack(zoomed)
-    zoomFrom, zoomed = nil, 0
-    ns.db.camZoomed = nil
+    if from then ZoomIn(pulled, from) end
+    from, pulled = nil, 0
+    ns.db.camPulled, ns.db.camFrom = nil, nil
 end
 
 -- FlipCameraYaw works (not missing, not blocked by the game): the Fishing scene's sway uses it too.
@@ -220,17 +168,16 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
         if running then return end
         -- A /reload while it ran: Core's login restore has put everything back but the camera
         -- (arg2 = isReloadingUi). After a relog the camera starts behind you anyway.
-        if db.camYaw or db.camPitch or db.camZoomed then
+        if db.camYaw or db.camPulled then
             if arg2 then
                 -- Whatever the camera was doing may still be running through the reload.
                 if MoveViewLeftStop then MoveViewLeftStop() end
-                if MoveViewUpStop then MoveViewUpStop() end
-                if MoveViewDownStop then MoveViewDownStop() end
                 TurnBack(tonumber(db.camYaw) or 0)
-                TiltBack(tonumber(db.camPitch) or 0)
-                ZoomBack(tonumber(db.camZoomed))
+                if db.camPulled and db.camFrom and GetCameraZoom and CameraZoomIn then
+                    ZoomIn(db.camPulled, db.camFrom)
+                end
             end
-            db.camYaw, db.camPitch, db.camZoomed = nil, nil, nil
+            db.camYaw, db.camPulled, db.camFrom = nil, nil, nil
         end
     elseif arg1 == addonName and type(arg2) == "string" and arg2:find("FlipCameraYaw", 1, true) then
         -- The game won't let addons turn the camera this way: ElvUI's way instead, without the

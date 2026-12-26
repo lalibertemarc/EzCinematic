@@ -1,5 +1,11 @@
 # EzCinematic
 
+## v1.9.1
+
+- **AFK mode and Flight scene: a better camera.** The camera could end up inside your character, staring at the sky. It now turns slowly around you while it **pulls back** to show the place, then eases in again, and it never comes closer than you left it. If you were zoomed in close, it eases out to a proper distance first. Coming back still puts your zoom and view back as they were.
+  - **Camera pull back** (80% of your own distance by default, up to 200%, Off keeps your zoom) replaces **Camera tilt** and **Camera zoom** on the options page. If you had the zoom off, the pull back starts off too.
+- **Frame height:** the camera no longer slides into your character's feet when it touches the ground.
+
 ## v1.9.0
 
 - New **AFK mode** (off by default: turn it on under **AFK mode** on the options page, or type `/cine afk on`). When you go AFK, with `/afk` or after the game's idle timer, cinematic mode turns on by itself: the interface and names step aside, the music comes forward and the camera turns slowly around your character. A small card at the bottom of the screen shows your name, level, race, class and guild, where you are, how long you've been away and the time.
